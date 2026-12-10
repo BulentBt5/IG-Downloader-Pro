@@ -6,6 +6,7 @@ import {
 import {
     GITHUB_REPO,
     SUPPORT_URL,
+    WEBSITE_URL,
     UPDATE_CACHE_KEY,
     WHATS_NEW_KEY,
     SUPPORT_REMINDER_KEY,
@@ -13,6 +14,12 @@ import {
     getCachedUpdateInfo,
     checkForUpdates
 } from './shared/updater.js';
+import {
+    LANGUAGE_STORAGE_KEY,
+    resolveLanguage,
+    t,
+    applyI18nToDocument
+} from './shared/i18n.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     const versionPill = document.getElementById('settings-version-pill');
@@ -29,10 +36,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const scanFolderResultEl = document.getElementById('scan-folder-result');
     const scanFolderResultTextEl = document.getElementById('scan-folder-result-text');
     const scanBackupNowBtn = document.getElementById('scan-backup-now-btn');
-    const devToolsCard = document.getElementById('dev-tools-card');
-    const devModeDisableBtn = document.getElementById('dev-mode-disable-btn');
-    const openDebugConsoleBtn = document.getElementById('open-debug-console-btn');
-    const exportDiagReportBtn = document.getElementById('export-diag-report-btn');
     const historyStatsBadge = document.getElementById('history-stats-badge');
     const clearBtn = document.getElementById('clear-history-btn');
     const openDownloadsBtn = document.getElementById('open-downloads-btn');
@@ -54,6 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const PRESERVED_SETTINGS_KEYS = new Set([
         'carouselMode',
         'theme',
+        LANGUAGE_STORAGE_KEY,
         'autoBackup',
         'allowRedownload',
         'downloadMode',
@@ -78,7 +82,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function showStatus(text, isError = false, duration = 2800) {
         if (!statusMsg) return;
-        statusMsg.style.color = isError ? 'var(--danger-color)' : 'var(--success-color)';
+        statusMsg.style.color = isError ? '#fda4af' : '#6ee7b7';
         statusMsg.textContent = text;
         if (statusTimer) clearTimeout(statusTimer);
         statusTimer = setTimeout(() => {
@@ -91,9 +95,49 @@ document.addEventListener('DOMContentLoaded', () => {
         return checked ? checked.value : 'system';
     }
 
+    const languageRadios = document.querySelectorAll('input[name="languageMode"]');
+    const languageSegmentsEl = document.getElementById('language-segments');
     const themeSegmentsEl = document.getElementById('theme-segments');
     const downloadModeSegmentsEl = document.getElementById('download-mode-segments');
     const speedProfileSegmentsEl = document.getElementById('speed-profile-segments');
+    let currentLang = resolveLanguage('auto');
+
+    function syncAllSegmentGliders(animate = false) {
+        document.querySelectorAll('.segmented-control').forEach((container) => {
+            syncSegmentGlider(container, animate);
+        });
+    }
+
+    let lastDirectFolderPayload = null;
+
+    function applySettingsLanguage(settingLang) {
+        currentLang = resolveLanguage(settingLang);
+        applyI18nToDocument(currentLang);
+        document.title = t('docTitleSettings', {}, currentLang);
+        refreshHistoryStats();
+        if (lastDirectFolderPayload) renderDirectFolderUI(lastDirectFolderPayload);
+        if (settingsLatestUpdate) renderSettingsUpdateState(settingsLatestUpdate);
+        requestAnimationFrame(() => {
+            syncAllSegmentGliders(false);
+        });
+    }
+
+    chrome.storage.local.get([LANGUAGE_STORAGE_KEY], (res) => {
+        const savedLang = (res && res[LANGUAGE_STORAGE_KEY]) || 'auto';
+        const langRadio = document.querySelector(`input[name="languageMode"][value="${savedLang}"]`);
+        if (langRadio) langRadio.checked = true;
+        applySettingsLanguage(savedLang);
+    });
+
+    languageRadios.forEach((radio) => {
+        radio.addEventListener('change', (e) => {
+            const val = e.target.value || 'auto';
+            syncSegmentGlider(languageSegmentsEl, true);
+            chrome.storage.local.set({ [LANGUAGE_STORAGE_KEY]: val });
+            applySettingsLanguage(val);
+            showStatus(t('statusSaved', {}, currentLang), false, 2000);
+        });
+    });
 
     function syncSegmentGlider(container, animate = true) {
         if (!container) return;
@@ -151,15 +195,16 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!historyStatsBadge) return;
         chrome.runtime.sendMessage({ action: 'GET_HISTORY_STATS' }, (res) => {
             if (chrome.runtime.lastError || !res || !res.success) {
-                historyStatsBadge.textContent = '0 profil · 0 medya';
+                historyStatsBadge.textContent = t('setStatsFormat', { users: 0, items: 0 }, currentLang);
                 return;
             }
-            historyStatsBadge.textContent = `${res.usersCount} profil · ${res.itemsCount} medya`;
+            historyStatsBadge.textContent = t('setStatsFormat', { users: res.usersCount, items: res.itemsCount }, currentLang);
         });
     }
 
     function renderDirectFolderUI(state) {
         if (!state) return;
+        lastDirectFolderPayload = state;
         const mode = state.downloadMode === 'direct_folder' ? 'direct_folder' : 'standard';
         currentDirectFolderState = state.directFolderState || { status: 'inactive', folderName: state.directFolderName || null };
         const conflict = state.filenameConflictState || { detected: false };
@@ -176,17 +221,17 @@ document.addEventListener('DOMContentLoaded', () => {
         const folderName = currentDirectFolderState.folderName || state.directFolderName || null;
 
         if (directFolderNameEl) {
-            directFolderNameEl.textContent = folderName || 'Seçilmedi';
+            directFolderNameEl.textContent = folderName || t('setDirectNotSelected', {}, currentLang);
         }
         if (directFolderHintEl) {
             if (status === 'granted') {
-                directFolderHintEl.textContent = '✓ Doğrudan yazma aktif · Eklenti ve IDM çakışması yok';
+                directFolderHintEl.textContent = t('directWriteActiveLong', {}, currentLang);
             } else if (status === 'needs_permission') {
-                directFolderHintEl.textContent = 'Yazma izni yenilenmeli';
+                directFolderHintEl.textContent = t('folderRenewTip', {}, currentLang);
             } else if (status === 'missing_folder') {
-                directFolderHintEl.textContent = 'Klasör taşınmış veya silinmiş — yeni klasör seçin';
+                directFolderHintEl.textContent = t('folderMovedHint', {}, currentLang);
             } else {
-                directFolderHintEl.textContent = 'Önce hedef klasör seçin';
+                directFolderHintEl.textContent = t('setDirectPickHint', {}, currentLang);
             }
         }
 
@@ -202,19 +247,19 @@ document.addEventListener('DOMContentLoaded', () => {
         if (folderAlertBanner) {
             folderAlertBanner.classList.toggle('hidden', !hasFolderIssue);
             if (hasFolderIssue) {
-                const label = folderName ? `"${folderName}"` : 'Hedef klasör';
+                const label = folderName ? `"${folderName}"` : t('targetFolderFallback', {}, currentLang);
                 if (folderAlertText) {
                     if (status === 'missing_folder') {
-                        folderAlertText.textContent = `${label} taşınmış, silinmiş veya erişilemiyor. Yanlış yere indirmemek için kuyruk duraklatıldı.`;
+                        folderAlertText.textContent = t('folderMissingSettings', { label }, currentLang);
                     } else if (status === 'needs_permission') {
-                        folderAlertText.textContent = `${label} klasörüne yazma izni yenilenmeli. Tek tıkla izin verip devam edebilirsiniz.`;
+                        folderAlertText.textContent = t('folderRenewSettings', { label }, currentLang);
                     } else {
-                        folderAlertText.textContent = 'Doğrudan Klasöre Yaz modu açık. Önce hedef klasörü seçmelisiniz.';
+                        folderAlertText.textContent = t('folderUnconfiguredSettings', {}, currentLang);
                     }
                 }
                 if (alertPrimaryBtn && alertPrimaryLabel) {
                     alertPrimaryBtn.classList.toggle('is-danger', isMissing);
-                    alertPrimaryLabel.textContent = showRenew ? 'İzni Yenile' : 'Hedef Klasör Seç';
+                    alertPrimaryLabel.textContent = showRenew ? t('btnRenewPermission', {}, currentLang) : t('folderAlertPickBtn', {}, currentLang);
                     alertPrimaryLabel.classList.add('casio-blink');
                 }
             }
@@ -234,13 +279,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function handlePickFolderClick() {
         if (!isDirectoryPickerSupported()) {
-            showStatus('Bu tarayıcıda klasör seçici desteklenmiyor!', true, 3000);
+            showStatus(t('toastPickerUnsupported', {}, currentLang), true, 3000);
             return;
         }
         const res = await pickAndSaveFolder();
         if (res.aborted) return;
         if (!res.ok) {
-            showStatus(res.error || 'Klasör seçilemedi!', true, 3200);
+            showStatus(res.error || t('toastFolderPickErr', {}, currentLang), true, 3200);
             return;
         }
         chrome.runtime.sendMessage({
@@ -252,7 +297,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!chrome.runtime.lastError && updated) {
                 renderDirectFolderUI(updated);
             }
-            showStatus(`Hedef klasör kaydedildi: ${res.folderName}`, false, 3000);
+            showStatus(t('toastFolderSaved', { folder: res.folderName }, currentLang), false, 3000);
         });
     }
 
@@ -260,9 +305,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const res = await requestSavedFolderPermission();
         if (!res.ok) {
             if (res.status === 'missing_folder') {
-                showStatus('Klasör bulunamadı, lütfen yeni klasör seçin.', true, 3200);
+                showStatus(t('toastFolderMissingPickNew', {}, currentLang), true, 3200);
             } else {
-                showStatus('Klasör izni verilmedi.', true, 2600);
+                showStatus(t('toastFolderPermDenied', {}, currentLang), true, 2600);
             }
             refreshDirectFolderState();
             return;
@@ -276,7 +321,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!chrome.runtime.lastError && updated) {
                 renderDirectFolderUI(updated);
             }
-            showStatus('Kalıcı klasör izni yenilendi!', false, 2800);
+            showStatus(t('toastFolderPermRenewed', {}, currentLang), false, 2800);
         });
     }
 
@@ -287,9 +332,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (hydrated) return;
         hydrated = true;
         requestAnimationFrame(() => {
-            syncSegmentGlider(themeSegmentsEl, false);
-            syncSegmentGlider(downloadModeSegmentsEl, false);
-            syncSegmentGlider(speedProfileSegmentsEl, false);
+            syncAllSegmentGliders(false);
             document.body.classList.add('is-hydrated');
         });
     }
@@ -308,7 +351,6 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             if (autoBackupToggle) autoBackupToggle.checked = !result || result.autoBackup !== false;
             if (allowRedownloadToggle) allowRedownloadToggle.checked = Boolean(result && result.allowRedownload === true);
-            if (devToolsCard) devToolsCard.classList.toggle('hidden', !Boolean(result && result.devModeEnabled === true));
             applyTheme(getSelectedTheme());
             resolve();
         });
@@ -342,9 +384,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     window.addEventListener('resize', () => {
-        syncSegmentGlider(themeSegmentsEl, false);
-        syncSegmentGlider(downloadModeSegmentsEl, false);
-        syncSegmentGlider(speedProfileSegmentsEl, false);
+        syncAllSegmentGliders(false);
     });
 
     setInterval(() => {
@@ -369,8 +409,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!chrome.runtime.lastError && res) renderDirectFolderUI(res);
                 showStatus(
                     mode === 'direct_folder'
-                        ? 'Doğrudan Klasöre Yaz modu seçildi!'
-                        : 'Standart Mod (İndirilenler) seçildi!',
+                        ? t('toastModeDirectSelected', {}, currentLang)
+                        : t('toastModeStandardSelected', {}, currentLang),
                     false,
                     2200
                 );
@@ -425,7 +465,7 @@ document.addEventListener('DOMContentLoaded', () => {
             syncSegmentGlider(themeSegmentsEl, true);
             chrome.storage.local.set({ theme: e.target.value });
             applyTheme(e.target.value);
-            showStatus('Tema uygulandı!', false, 2000);
+            showStatus(t('toastThemeApplied', {}, currentLang), false, 2000);
         });
     });
 
@@ -434,8 +474,10 @@ document.addEventListener('DOMContentLoaded', () => {
             syncSegmentGlider(speedProfileSegmentsEl, true);
             const val = e.target.value;
             chrome.storage.local.set({ bulkSpeedProfile: val });
-            const label = val === 'fast' ? 'Hızlı' : (val === 'safe' ? 'Güvenli' : 'Dengeli');
-            showStatus(`Toplu indirme hız profili: ${label}`, false, 2200);
+            const label = val === 'fast'
+                ? t('setSpeedFast', {}, currentLang)
+                : (val === 'safe' ? t('setSpeedSafe', {}, currentLang) : t('setSpeedBalanced', {}, currentLang));
+            showStatus(t('toastSpeedChanged', { label }, currentLang), false, 2200);
         });
     });
 
@@ -445,27 +487,27 @@ document.addEventListener('DOMContentLoaded', () => {
             const origText = labelSpan ? labelSpan.textContent : '';
             scanFolderHistoryBtn.disabled = true;
             scanFolderHistoryBtn.classList.add('is-scanning');
-            if (labelSpan) labelSpan.textContent = 'Klasör taranıyor...';
+            if (labelSpan) labelSpan.textContent = t('scanningFolderBtn', {}, currentLang);
             if (scanFolderResultEl) scanFolderResultEl.classList.add('hidden');
             chrome.runtime.sendMessage({ action: 'SCAN_FOLDER_TO_HISTORY' }, (res) => {
                 scanFolderHistoryBtn.disabled = false;
                 scanFolderHistoryBtn.classList.remove('is-scanning');
                 if (labelSpan) labelSpan.textContent = origText;
                 if (chrome.runtime.lastError || !res || !res.success) {
-                    showStatus(res?.error || chrome.runtime.lastError?.message || 'Klasör taranamadı!', true, 3600);
+                    showStatus(res?.error || chrome.runtime.lastError?.message || t('scanFolderErr', {}, currentLang), true, 3600);
                     return;
                 }
                 if (res.addedItems > 0) {
-                    showStatus(`Eşitlendi: +${res.addedItems} yeni medya (+${res.addedProfiles} profil).`, false, 3600);
+                    showStatus(t('scanSyncedToast', { items: res.addedItems, profiles: res.addedProfiles }, currentLang), false, 3600);
                     if (scanFolderResultEl && scanFolderResultTextEl) {
-                        scanFolderResultTextEl.textContent = `+${res.addedItems} yeni medya (+${res.addedProfiles} profil) tarayıcı geçmişine eklendi (${res.scannedFiles} dosya tarandı). Yeni kayıtları yedek dosyasına yazmak için:`;
+                        scanFolderResultTextEl.textContent = t('scanSyncedBanner', { items: res.addedItems, profiles: res.addedProfiles, files: res.scannedFiles }, currentLang);
                         if (scanBackupNowBtn) scanBackupNowBtn.classList.remove('hidden');
                         scanFolderResultEl.classList.remove('hidden');
                     }
                 } else {
-                    showStatus(`Tüm disk dosyaları zaten geçmişte kayıtlı (${res.scannedFiles} dosya tarandı).`, false, 3200);
+                    showStatus(t('scanAlreadySyncedToast', { files: res.scannedFiles }, currentLang), false, 3200);
                     if (scanFolderResultEl && scanFolderResultTextEl) {
-                        scanFolderResultTextEl.textContent = `Tarama tamamlandı (${res.scannedFiles} dosya). Diskteki tüm dosyalar zaten tarayıcı geçmişinde kayıtlı.`;
+                        scanFolderResultTextEl.textContent = t('scanAlreadySyncedBanner', { files: res.scannedFiles }, currentLang);
                         if (scanBackupNowBtn) scanBackupNowBtn.classList.add('hidden');
                         scanFolderResultEl.classList.remove('hidden');
                     }
@@ -482,7 +524,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // 5-tık ile Geliştirici & Tanılama Modu (Android Geliştirici Seçenekleri tarzı)
+    // 5-tık ile doğrudan Geliştirici & Tanılama Konsolunu aç
     let versionTapCount = 0;
     let versionTapResetTimer = null;
     if (versionPill) {
@@ -491,79 +533,27 @@ document.addEventListener('DOMContentLoaded', () => {
             if (versionTapResetTimer) clearTimeout(versionTapResetTimer);
             versionTapResetTimer = setTimeout(() => { versionTapCount = 0; }, 1600);
 
-            const isAlreadyOpen = devToolsCard && !devToolsCard.classList.contains('hidden');
-            if (isAlreadyOpen) {
-                if (versionTapCount >= 5) {
-                    versionTapCount = 0;
-                    window.location.href = chrome.runtime.getURL('debug.html');
-                }
-                return;
-            }
-
             if (versionTapCount >= 5) {
                 versionTapCount = 0;
-                chrome.storage.local.set({ devModeEnabled: true }, () => {
-                    if (devToolsCard) {
-                        devToolsCard.classList.remove('hidden');
-                        devToolsCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                    }
-                    showStatus('Geliştirici & Tanılama Modu açıldı!', false, 2800);
-                });
-            } else if (versionTapCount >= 3) {
-                showStatus(`Geliştirici moduna ${5 - versionTapCount} tık kaldı...`, false, 1400);
+                window.location.href = chrome.runtime.getURL('debug.html');
+            } else if (versionTapCount >= 2) {
+                const left = 5 - versionTapCount;
+                showStatus(t('devStepsLeft', { n: left }, currentLang), false, 1600);
             }
-        });
-    }
-
-    if (devModeDisableBtn) {
-        devModeDisableBtn.addEventListener('click', () => {
-            chrome.storage.local.set({ devModeEnabled: false }, () => {
-                if (devToolsCard) devToolsCard.classList.add('hidden');
-                showStatus('Geliştirici Modu gizlendi.', false, 2000);
-            });
-        });
-    }
-
-    if (openDebugConsoleBtn) {
-        openDebugConsoleBtn.addEventListener('click', () => {
-            window.location.href = chrome.runtime.getURL('debug.html');
-        });
-    }
-
-    if (exportDiagReportBtn) {
-        exportDiagReportBtn.addEventListener('click', () => {
-            exportDiagReportBtn.disabled = true;
-            chrome.runtime.sendMessage({ action: 'GET_DIAGNOSTICS_SNAPSHOT' }, (res) => {
-                exportDiagReportBtn.disabled = false;
-                if (chrome.runtime.lastError || !res || !res.success) {
-                    showStatus('Tanılama raporu oluşturulamadı!', true, 3000);
-                    return;
-                }
-                const blob = new Blob([JSON.stringify(res, null, 2)], { type: 'application/json' });
-                const url = URL.createObjectURL(blob);
-                const d = new Date();
-                const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `ig_downloader_diagnostics_${stamp}.json`;
-                a.click();
-                setTimeout(() => URL.revokeObjectURL(url), 10000);
-                showStatus('Maskelenmiş tanılama raporu indirildi!', false, 2800);
-            });
         });
     }
 
     if (autoBackupToggle) {
         autoBackupToggle.addEventListener('change', (e) => {
             chrome.storage.local.set({ autoBackup: e.target.checked });
-            showStatus(e.target.checked ? 'Otomatik yedekleme açıldı!' : 'Otomatik yedekleme kapatıldı!', false, 2000);
+            showStatus(e.target.checked ? t('toastAutoBackupOn', {}, currentLang) : t('toastAutoBackupOff', {}, currentLang), false, 2000);
         });
     }
 
     if (allowRedownloadToggle) {
         allowRedownloadToggle.addEventListener('change', (e) => {
             chrome.storage.local.set({ allowRedownload: e.target.checked });
-            showStatus(e.target.checked ? 'Tekrar İndir butonu aktif edildi!' : 'Tekrar İndir butonu kapatıldı!', false, 2000);
+            showStatus(e.target.checked ? t('toastRedownloadOn', {}, currentLang) : t('toastRedownloadOff', {}, currentLang), false, 2000);
         });
     }
 
@@ -573,15 +563,16 @@ document.addEventListener('DOMContentLoaded', () => {
         chrome.runtime.sendMessage({ action: 'EXPORT_HISTORY', forceShrink }, (res) => {
             exportHistoryBtn.disabled = false;
             if (chrome.runtime.lastError || !res) {
-                showStatus(`Yedekleme hatası: ${chrome.runtime.lastError?.message || 'Bilinmeyen hata'}`, true, 3500);
+                showStatus(t('toastBackupErr', { err: chrome.runtime.lastError?.message || t('unknownError', {}, currentLang) }, currentLang), true, 3500);
                 return;
             }
             if (res.needsConfirm) {
-                const oldItems = Number(res.oldItems || 0).toLocaleString('tr-TR');
-                const newItems = Number(res.newItems || 0).toLocaleString('tr-TR');
+                const numLocale = currentLang === 'tr' ? 'tr-TR' : 'en-US';
+                const oldItems = Number(res.oldItems || 0).toLocaleString(numLocale);
+                const newItems = Number(res.newItems || 0).toLocaleString(numLocale);
                 const archiveHint = res.hasDirectArchive
-                    ? 'Devam ederseniz mevcut yedek önce _backups klasörüne tarihli olarak arşivlenecek, ardından yeni yedek yazılacak.'
-                    : 'Devam ederseniz mevcut yedek dosyasının üzerine daha az kayıt içeren yeni yedek yazılacak.';
+                    ? t('backupArchiveHintYes', {}, currentLang)
+                    : t('backupArchiveHintNo', {}, currentLang);
 
                 const overlay = document.createElement('div');
                 overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.75);display:flex;justify-content:center;align-items:center;z-index:9999;padding:16px;';
@@ -590,19 +581,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const p = document.createElement('p');
                 p.style.cssText = 'margin:0 0 16px;font-size:13px;line-height:1.5;';
-                p.textContent = `Mevcut yedekte ${oldItems} medya var; şu an tarayıcı geçmişinde ${newItems} medya bulunuyor. ${archiveHint} Onaylıyor musunuz?`;
+                p.textContent = t('backupOverwriteConfirm', { old: oldItems, now: newItems, hint: archiveHint }, currentLang);
 
                 const btnRow = document.createElement('div');
                 btnRow.style.cssText = 'display:flex;gap:10px;justify-content:center;';
 
                 const yesBtn = document.createElement('button');
                 yesBtn.type = 'button';
-                yesBtn.textContent = 'Evet, Yedekle';
+                yesBtn.textContent = t('setExportBtn', {}, currentLang);
                 yesBtn.style.cssText = 'padding:8px 16px;background:var(--brand-color);color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;';
 
                 const noBtn = document.createElement('button');
                 noBtn.type = 'button';
-                noBtn.textContent = 'İptal';
+                noBtn.textContent = t('btnCancel', {}, currentLang);
                 noBtn.style.cssText = 'padding:8px 16px;background:#555;color:#fff;border:none;border-radius:6px;cursor:pointer;';
 
                 noBtn.addEventListener('click', () => overlay.remove());
@@ -621,12 +612,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
             if (!res.success) {
-                showStatus(`Yedekleme hatası: ${res.error || 'Bilinmeyen hata'}`, true, 3500);
+                showStatus(t('toastBackupErr', { err: res.error || t('unknownError', {}, currentLang) }, currentLang), true, 3500);
                 return;
             }
             const count = res.stats?.items ?? 0;
-            const archiveSuffix = res.archivedBackupName ? ' (eski yedek _backups içine arşivlendi)' : '';
-            showStatus(`Yedek kaydedildi (${count} medya)${archiveSuffix}!`, false, 3400);
+            const archiveSuffix = res.archivedBackupName ? t('backupArchivedSuffix', {}, currentLang) : '';
+            showStatus(t('backupSavedToast', { count, suffix: archiveSuffix }, currentLang), false, 3400);
         });
     }
 
@@ -650,20 +641,20 @@ document.addEventListener('DOMContentLoaded', () => {
                     chrome.runtime.sendMessage({ action: 'IMPORT_HISTORY', payload: parsed }, (res) => {
                         importHistoryBtn.disabled = false;
                         if (chrome.runtime.lastError || !res || !res.success) {
-                            showStatus(`Yükleme hatası: ${res?.error || chrome.runtime.lastError?.message || 'Geçersiz dosya'}`, true, 3500);
+                            showStatus(t('importErrToast', { err: res?.error || chrome.runtime.lastError?.message || t('invalidFile', {}, currentLang) }, currentLang), true, 3500);
                             return;
                         }
-                        showStatus(`Geri yüklendi (+${res.itemsAdded} yeni, toplam ${res.totalItems} medya)!`, false, 3500);
+                        showStatus(t('importSuccessToast', { added: res.itemsAdded, total: res.totalItems }, currentLang), false, 3500);
                         refreshHistoryStats();
                     });
                 } catch (_) {
                     importHistoryBtn.disabled = false;
-                    showStatus('Geçersiz JSON dosyası seçildi!', true, 3500);
+                    showStatus(t('invalidJsonToast', {}, currentLang), true, 3500);
                 }
             };
             reader.onerror = () => {
                 importHistoryBtn.disabled = false;
-                showStatus('Dosya okunamadı!', true, 3500);
+                showStatus(t('fileReadErrToast', {}, currentLang), true, 3500);
             };
             reader.readAsText(file, 'utf-8');
         });
@@ -673,25 +664,26 @@ document.addEventListener('DOMContentLoaded', () => {
     const settingsUpdateDesc = document.getElementById('settings-update-desc');
     const settingsCheckUpdateBtn = document.getElementById('settings-check-update-btn');
     const settingsGithubBtn = document.getElementById('settings-github-btn');
-    const settingsSupportBtn = document.getElementById('settings-support-btn');
+    const settingsWebsiteBtn = document.getElementById('settings-website-btn');
+    const settingsSupportLink = document.getElementById('settings-support-link');
     let settingsLatestUpdate = null;
 
     function renderSettingsUpdateState(info) {
         settingsLatestUpdate = info;
         if (!settingsUpdateBadge) return;
         if (info && info.storeManaged) {
-            settingsUpdateBadge.textContent = 'Otomatik (Mağaza)';
+            settingsUpdateBadge.textContent = t('setUpdateBadgeStore', {}, currentLang);
             if (settingsCheckUpdateBtn) settingsCheckUpdateBtn.classList.add('hidden');
             return;
         }
         if (info && info.isNewer && info.latestVersion) {
-            settingsUpdateBadge.textContent = `Yeni: v${info.latestVersion}`;
+            settingsUpdateBadge.textContent = t('setUpdateBadgeNew', { v: info.latestVersion }, currentLang);
             if (settingsUpdateDesc) {
-                settingsUpdateDesc.textContent = `Yeni sürüm mevcut (v${info.latestVersion}). GitHub Releases sayfasından indirip güncelleyebilirsiniz.`;
+                settingsUpdateDesc.textContent = t('setUpdatesNewDesc', { v: info.latestVersion }, currentLang);
             }
             return;
         }
-        settingsUpdateBadge.textContent = `Güncel (v${chrome.runtime.getManifest().version})`;
+        settingsUpdateBadge.textContent = t('setUpdateBadgeUpToDate', { v: chrome.runtime.getManifest().version }, currentLang);
     }
 
     if (isStoreManagedExtension()) {
@@ -704,17 +696,17 @@ document.addEventListener('DOMContentLoaded', () => {
         settingsCheckUpdateBtn.addEventListener('click', async () => {
             if (isStoreManagedExtension()) return;
             settingsCheckUpdateBtn.disabled = true;
-            if (settingsUpdateBadge) settingsUpdateBadge.textContent = 'Kontrol ediliyor...';
+            if (settingsUpdateBadge) settingsUpdateBadge.textContent = t('setUpdateBadgeChecking', {}, currentLang);
             const info = await checkForUpdates({ force: true });
             settingsCheckUpdateBtn.disabled = false;
             renderSettingsUpdateState(info);
             if (info.error) {
-                showStatus(`Güncelleme kontrolü başarısız: ${info.error}`, true, 3000);
+                showStatus(t('aboutCheckFailed', { err: info.error }, currentLang), true, 3000);
             } else if (info.isNewer && info.latestVersion) {
-                showStatus(`Yeni sürüm bulundu: v${info.latestVersion}!`, false, 3500);
+                showStatus(t('aboutUpdateFound', { v: info.latestVersion }, currentLang), false, 3500);
                 chrome.tabs.create({ url: info.downloadUrl || info.releaseUrl || `https://github.com/${GITHUB_REPO}/releases/latest` });
             } else {
-                showStatus(`En güncel sürümü kullanıyorsunuz (v${info.currentVersion}).`, false, 2600);
+                showStatus(t('aboutUpToDate', { v: info.currentVersion }, currentLang), false, 2600);
             }
         });
     }
@@ -728,8 +720,15 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    if (settingsSupportBtn) {
-        settingsSupportBtn.addEventListener('click', () => {
+    if (settingsWebsiteBtn) {
+        settingsWebsiteBtn.addEventListener('click', () => {
+            chrome.tabs.create({ url: WEBSITE_URL });
+        });
+    }
+
+    if (settingsSupportLink) {
+        settingsSupportLink.addEventListener('click', (e) => {
+            e.preventDefault();
             chrome.tabs.create({ url: SUPPORT_URL });
         });
     }
@@ -741,10 +740,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const modalBox = document.createElement('div');
             modalBox.style.cssText = 'background:var(--card-bg);padding:20px;border-radius:12px;width:320px;max-width:90%;text-align:center;color:var(--text-color);border:1px solid var(--border-color);';
             modalBox.innerHTML = `
-                <p style="margin-bottom:18px;font-size:13px;line-height:1.5;">Tüm indirme geçmişi silinecek. 'Tümünü İndir' dendiğinde daha önce indirilenler de EN BAŞTAN indirilecek. Onaylıyor musunuz?</p>
+                <p style="margin-bottom:18px;font-size:13px;line-height:1.5;">${t('confirmClearHistorySettings', {}, currentLang)}</p>
                 <div style="display:flex;gap:10px;justify-content:center;">
-                    <button id="custom-confirm-yes" style="padding:8px 16px;background:#ff4d4d;color:white;border:none;border-radius:6px;cursor:pointer;font-weight:600;">Evet, Sil</button>
-                    <button id="custom-confirm-no" style="padding:8px 16px;background:#555;color:white;border:none;border-radius:6px;cursor:pointer;">İptal</button>
+                    <button id="custom-confirm-yes" style="padding:8px 16px;background:#ff4d4d;color:white;border:none;border-radius:6px;cursor:pointer;font-weight:600;">${t('btnYesDelete', {}, currentLang)}</button>
+                    <button id="custom-confirm-no" style="padding:8px 16px;background:#555;color:white;border:none;border-radius:6px;cursor:pointer;">${t('btnCancel', {}, currentLang)}</button>
                 </div>
             `;
             customConfirm.appendChild(modalBox);
@@ -758,13 +757,13 @@ document.addEventListener('DOMContentLoaded', () => {
                         chrome.storage.local.get(null, (allItems) => {
                             const keysToRemove = Object.keys(allItems).filter((k) => !PRESERVED_SETTINGS_KEYS.has(k));
                             chrome.storage.local.remove(keysToRemove, () => {
-                                showStatus('Geçmiş başarıyla temizlendi!', false, 3000);
+                                showStatus(t('toastHistoryClearedSettings', {}, currentLang), false, 3000);
                                 refreshHistoryStats();
                             });
                         });
                         return;
                     }
-                    showStatus('Geçmiş başarıyla temizlendi!', false, 3000);
+                    showStatus(t('toastHistoryClearedSettings', {}, currentLang), false, 3000);
                     refreshHistoryStats();
                 });
             });

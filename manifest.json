@@ -1,8 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "IG Downloader Pro",
-  "version": "2.2.0",
-  "description": "Instagram'dan fotoğraf, video ve çoklu (carousel) gönderileri indirin.",
+  "default_locale": "en",
+  "name": "__MSG_extName__",
+  "short_name": "IG Downloader Pro",
+  "version": "2.5.0",
+  "description": "__MSG_extDescription__",
   "homepage_url": "https://github.com/BulentBt5/IG-Downloader-Pro",
   "permissions": [
     "downloads",

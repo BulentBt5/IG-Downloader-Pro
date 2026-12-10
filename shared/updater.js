@@ -9,6 +9,7 @@
 
 export const GITHUB_REPO = 'BulentBt5/IG-Downloader-Pro';
 export const SUPPORT_URL = 'https://buymeacoffee.com/bulentbengi';
+export const WEBSITE_URL = 'https://bulentbt5.github.io/';
 
 export const UPDATE_CACHE_KEY = 'ig_dl_update_info';
 export const WHATS_NEW_KEY = 'ig_dl_whats_new';
@@ -154,7 +155,7 @@ export async function checkForUpdates({ force = false, repoOverride = '' } = {})
       ...prev,
       configured: true,
       currentVersion,
-      error: (err && err.message) || 'Ağ hatası',
+      error: (err && err.message) || 'Network error',
       checkedAt: Date.now()
     };
   }

@@ -1,4 +1,10 @@
-// debug.js — Geliştirici Tanılama & Hata Ayıklama Konsolu
+// debug.js — Developer Diagnostics & Debugging Console
+import {
+    LANGUAGE_STORAGE_KEY,
+    resolveLanguage,
+    t,
+    applyI18nToDocument
+} from './shared/i18n.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     const versionPill = document.getElementById('debug-version-pill');
@@ -30,6 +36,24 @@ document.addEventListener('DOMContentLoaded', () => {
     let latestSnapshot = null;
     let activeFilter = 'all';
     let statusTimer = null;
+    let currentLang = resolveLanguage('auto');
+
+    function applyDebugLanguage(settingLang) {
+        currentLang = resolveLanguage(settingLang);
+        applyI18nToDocument(currentLang);
+        document.title = t('docTitleDebug', {}, currentLang);
+        if (latestSnapshot) renderSnapshot(latestSnapshot);
+    }
+
+    chrome.storage.local.get([LANGUAGE_STORAGE_KEY], (res) => {
+        applyDebugLanguage((res && res[LANGUAGE_STORAGE_KEY]) || 'auto');
+    });
+
+    chrome.storage.onChanged.addListener((changes, area) => {
+        if (area === 'local' && changes[LANGUAGE_STORAGE_KEY]) {
+            applyDebugLanguage(changes[LANGUAGE_STORAGE_KEY].newValue || 'auto');
+        }
+    });
 
     if (versionPill) {
         const m = chrome.runtime.getManifest();
@@ -63,7 +87,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function formatBytes(bytes) {
-        if (typeof bytes !== 'number' || Number.isNaN(bytes)) return 'Bilinmiyor';
+        if (typeof bytes !== 'number' || Number.isNaN(bytes)) return t('diagUnknown', {}, currentLang);
         if (bytes < 1024) return `${bytes} B`;
         if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
         return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
@@ -93,12 +117,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (filtered.length === 0) {
             const empty = document.createElement('div');
             empty.className = 'completed-empty';
-            empty.textContent = 'Bu filtreyle eşleşen olay kaydı yok.';
+            empty.textContent = t('diagNoLogs', {}, currentLang);
             logListEl.appendChild(empty);
             return;
         }
 
         const frag = document.createDocumentFragment();
+        const timeLocale = currentLang === 'tr' ? 'tr-TR' : 'en-US';
         for (const entry of filtered) {
             const row = document.createElement('div');
             row.className = 'log-row';
@@ -109,12 +134,14 @@ document.addEventListener('DOMContentLoaded', () => {
             const lvl = document.createElement('span');
             const lvlCode = entry.level || 'info';
             lvl.className = `log-lvl ${lvlCode}`;
-            lvl.textContent = lvlCode === 'error' ? 'HATA' : (lvlCode === 'warn' ? 'UYARI' : 'BİLGİ');
+            lvl.textContent = lvlCode === 'error'
+                ? t('diagLvlError', {}, currentLang)
+                : (lvlCode === 'warn' ? t('diagLvlWarn', {}, currentLang) : t('diagLvlInfo', {}, currentLang));
 
             const time = document.createElement('span');
             time.className = 'log-time';
             const dt = new Date(entry.ts || Date.now());
-            time.textContent = dt.toLocaleTimeString('tr-TR', { hour12: false });
+            time.textContent = dt.toLocaleTimeString(timeLocale, { hour12: false });
 
             const cat = document.createElement('span');
             cat.className = 'log-cat';
@@ -145,44 +172,47 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function renderSnapshot(snap) {
         latestSnapshot = snap;
+        const numLocale = currentLang === 'tr' ? 'tr-TR' : 'en-US';
         const ua = String(snap.app?.userAgent || '');
         const chromeMatch = ua.match(/Chrome\/([\d.]+)/);
 
         const speedRaw = snap.settings?.bulkSpeedProfile || 'balanced';
-        const speedLabel = speedRaw === 'fast' ? 'Hızlı' : (speedRaw === 'safe' ? 'Güvenli' : 'Dengeli');
+        const speedLabel = speedRaw === 'fast'
+            ? t('setSpeedFast', {}, currentLang)
+            : (speedRaw === 'safe' ? t('setSpeedSafe', {}, currentLang) : t('setSpeedBalanced', {}, currentLang));
         renderKv(systemKv, [
-            ['Sürüm', `v${snap.app?.version || '-'}`],
-            ['Chrome', chromeMatch ? chromeMatch[1] : '-'],
-            ['İndirme Modu', snap.settings?.downloadMode === 'direct_folder' ? 'Doğrudan Klasöre Yaz' : 'Standart Mod'],
-            ['Hız Profili', speedLabel],
-            ['Oto Yedekleme', snap.settings?.autoBackup ? 'Açık' : 'Kapalı']
+            [t('diagKvVersion', {}, currentLang), `v${snap.app?.version || '-'}`],
+            [t('diagKvChrome', {}, currentLang), chromeMatch ? chromeMatch[1] : '-'],
+            [t('diagKvMode', {}, currentLang), snap.settings?.downloadMode === 'direct_folder' ? t('directModeLabel', {}, currentLang) : t('standardModeLabel', {}, currentLang)],
+            [t('diagKvSpeed', {}, currentLang), speedLabel],
+            [t('diagKvAutoBackup', {}, currentLang), snap.settings?.autoBackup ? t('diagOn', {}, currentLang) : t('diagOff', {}, currentLang)]
         ]);
 
         const fStatus = snap.folderHealth?.status || 'inactive';
         const fCls = fStatus === 'granted' ? 'ok' : (fStatus === 'inactive' ? '' : 'err');
         renderKv(folderKv, [
-            ['Klasör', snap.settings?.directFolderName || '-'],
-            ['İzin Durumu', fStatus, fCls],
-            ['Klasör Duraklatma', snap.folderHealth?.pausedForFolderIssue ? 'Aktif' : 'Yok', snap.folderHealth?.pausedForFolderIssue ? 'warn' : 'ok'],
-            ['Yol Çakışması', snap.folderHealth?.filenameConflictState?.detected ? 'Algılandı' : 'Yok', snap.folderHealth?.filenameConflictState?.detected ? 'warn' : 'ok']
+            [t('diagKvFolder', {}, currentLang), snap.settings?.directFolderName || '-'],
+            [t('diagKvPermStatus', {}, currentLang), fStatus, fCls],
+            [t('diagKvFolderPause', {}, currentLang), snap.folderHealth?.pausedForFolderIssue ? t('diagActive', {}, currentLang) : t('diagNone', {}, currentLang), snap.folderHealth?.pausedForFolderIssue ? 'warn' : 'ok'],
+            [t('diagKvPathConflict', {}, currentLang), snap.folderHealth?.filenameConflictState?.detected ? t('diagDetected', {}, currentLang) : t('diagNone', {}, currentLang), snap.folderHealth?.filenameConflictState?.detected ? 'warn' : 'ok']
         ]);
 
         const lb = snap.storage?.lastBackupStats;
         renderKv(storageKv, [
-            ['Storage Boyutu', formatBytes(snap.storage?.bytesInUse)],
-            ['Profiller', Number(snap.storage?.usersCount || 0).toLocaleString('tr-TR')],
-            ['Medya Kaydı', Number(snap.storage?.itemsCount || 0).toLocaleString('tr-TR')],
-            ['Shortcode', Number(snap.storage?.shortcodesCount || 0).toLocaleString('tr-TR')],
-            ['Son Yedek', lb ? `${lb.items} medya` : 'Yok']
+            [t('diagKvStorageSize', {}, currentLang), formatBytes(snap.storage?.bytesInUse)],
+            [t('diagKvProfiles', {}, currentLang), Number(snap.storage?.usersCount || 0).toLocaleString(numLocale)],
+            [t('diagKvMediaRecords', {}, currentLang), Number(snap.storage?.itemsCount || 0).toLocaleString(numLocale)],
+            [t('diagKvShortcodes', {}, currentLang), Number(snap.storage?.shortcodesCount || 0).toLocaleString(numLocale)],
+            [t('diagKvLastBackup', {}, currentLang), lb ? t('diagMediaUnit', { n: lb.items }, currentLang) : t('diagNone', {}, currentLang)]
         ]);
 
         const m = snap.metrics || {};
         renderKv(bulkKv, [
-            ['Aktif Toplu İş', snap.bulk?.active ? `@${snap.bulk.username} (${snap.bulk.phase})` : 'Boşta', snap.bulk?.active ? 'warn' : 'ok'],
-            ['Kuyruk', `${snap.bulk?.queueLength || 0} profil`],
-            ['İndirme (Başarılı / Hata)', `${m.downloadsOk || 0} / ${m.downloadsErr || 0}`, (m.downloadsErr || 0) > 0 ? 'err' : 'ok'],
-            ['Diskten Atlanan', String(m.diskSkipped || 0)],
-            ['Klasör / Toplu Hata', `${m.folderErrors || 0} / ${m.bulkErrors || 0}`, ((m.folderErrors || 0) + (m.bulkErrors || 0)) > 0 ? 'err' : 'ok']
+            [t('diagKvActiveBulk', {}, currentLang), snap.bulk?.active ? `@${snap.bulk.username} (${snap.bulk.phase})` : t('diagIdle', {}, currentLang), snap.bulk?.active ? 'warn' : 'ok'],
+            [t('diagKvQueue', {}, currentLang), t('diagProfilesUnit', { n: snap.bulk?.queueLength || 0 }, currentLang)],
+            [t('diagKvDownloadsOkErr', {}, currentLang), `${m.downloadsOk || 0} / ${m.downloadsErr || 0}`, (m.downloadsErr || 0) > 0 ? 'err' : 'ok'],
+            [t('diagKvDiskSkipped', {}, currentLang), String(m.diskSkipped || 0)],
+            [t('diagKvFolderBulkErr', {}, currentLang), `${m.folderErrors || 0} / ${m.bulkErrors || 0}`, ((m.folderErrors || 0) + (m.bulkErrors || 0)) > 0 ? 'err' : 'ok']
         ]);
 
         renderLogs();
@@ -201,12 +231,12 @@ document.addEventListener('DOMContentLoaded', () => {
     function loadSnapshot(silent = false, onDone = null) {
         chrome.runtime.sendMessage({ action: 'GET_DIAGNOSTICS_SNAPSHOT' }, (res) => {
             if (chrome.runtime.lastError || !res || !res.success) {
-                if (!silent) showStatus('Tanılama verisi alınamadı!', true);
+                if (!silent) showStatus(t('diagToastFetchErr', {}, currentLang), true);
                 if (typeof onDone === 'function') onDone();
                 return;
             }
             renderSnapshot(res);
-            if (!silent) showStatus('Tanılama verileri güncellendi.');
+            if (!silent) showStatus(t('diagToastRefreshed', {}, currentLang));
             if (typeof onDone === 'function') onDone();
         });
     }
@@ -228,9 +258,9 @@ document.addEventListener('DOMContentLoaded', () => {
             };
             try {
                 await navigator.clipboard.writeText(JSON.stringify(summary, null, 2));
-                showStatus('Maskelenmiş tanılama özeti panoya kopyalandı!');
+                showStatus(t('diagToastSummaryCopied', {}, currentLang));
             } catch (_) {
-                showStatus('Panoya kopyalanamadı!', true);
+                showStatus(t('clipboardCopyErr', {}, currentLang), true);
             }
         });
     }
@@ -247,7 +277,7 @@ document.addEventListener('DOMContentLoaded', () => {
             a.download = `ig_downloader_diagnostics_${stamp}.json`;
             a.click();
             setTimeout(() => URL.revokeObjectURL(url), 10000);
-            showStatus('Tam tanılama raporu indirildi!');
+            showStatus(t('diagToastExported', {}, currentLang));
         });
     }
 
@@ -255,7 +285,7 @@ document.addEventListener('DOMContentLoaded', () => {
         clearBtn.addEventListener('click', () => {
             chrome.runtime.sendMessage({ action: 'CLEAR_DIAGNOSTICS_LOGS' }, () => {
                 loadSnapshot(true);
-                showStatus('Loglar ve oturum metrikleri temizlendi.');
+                showStatus(t('diagToastLogsCleared', {}, currentLang));
             });
         });
     }
@@ -266,10 +296,10 @@ document.addEventListener('DOMContentLoaded', () => {
             chrome.runtime.sendMessage({ action: 'RUN_DIAG_FOLDER_TEST' }, (res) => {
                 folderTestBtn.disabled = false;
                 if (chrome.runtime.lastError || !res || !res.success) {
-                    showStatus('Klasör testi başarısız!', true);
+                    showStatus(t('diagToastFolderTestErr', {}, currentLang), true);
                     return;
                 }
-                showStatus(`Klasör testi: ${res.health?.status} (${res.elapsedMs} ms)`, res.health?.status !== 'granted');
+                showStatus(t('diagToastFolderTestRes', { status: res.health?.status, ms: res.elapsedMs }, currentLang), res.health?.status !== 'granted');
                 loadSnapshot(true);
             });
         });
@@ -278,7 +308,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (resetBulkBtn) {
         resetBulkBtn.addEventListener('click', () => {
             chrome.runtime.sendMessage({ action: 'FORCE_RESET_BULK_STATE' }, () => {
-                showStatus('Toplu indirme ve kuyruk durumu sıfırlandı.');
+                showStatus(t('diagToastBulkReset', {}, currentLang));
                 loadSnapshot(true);
             });
         });
@@ -304,16 +334,16 @@ document.addEventListener('DOMContentLoaded', () => {
     function runProfileInspect() {
         const uname = profileInput ? profileInput.value.trim() : '';
         if (!uname) {
-            showStatus('Lütfen bir @kullaniciadi girin.', true);
+            showStatus(t('diagToastEnterUsername', {}, currentLang), true);
             return;
         }
         chrome.runtime.sendMessage({ action: 'INSPECT_PROFILE_RECORD', username: uname }, (res) => {
             if (chrome.runtime.lastError || !res || !res.success) {
-                showStatus(res?.error || 'Kayıt okunamadı!', true);
+                showStatus(res?.error || t('diagToastInspectErr', {}, currentLang), true);
                 return;
             }
             if (inspectTitle) {
-                inspectTitle.textContent = `@${res.username} · ${res.mediaCount} medya, ${res.shortcodesCount} shortcode`;
+                inspectTitle.textContent = t('diagInspectTitleFmt', { user: res.username, media: res.mediaCount, shortcodes: res.shortcodesCount }, currentLang);
             }
             if (inspectOutput) {
                 inspectOutput.textContent = JSON.stringify(res, null, 2);

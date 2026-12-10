@@ -200,7 +200,7 @@ export async function requestSavedFolderPermission() {
  */
 export async function pickAndSaveFolder() {
   if (!isDirectoryPickerSupported()) {
-    return { ok: false, status: 'unsupported', error: 'Bu tarayıcıda File System Access API desteklenmiyor.' };
+    return { ok: false, status: 'unsupported', error: 'File System Access API is not supported in this browser.' };
   }
   try {
     const handle = await self.showDirectoryPicker({
@@ -650,7 +650,7 @@ export function noteMediaFileInDirectDirCache(
 export async function scanDirectFolderMediaHistory({ configuredDownloadFolder = DEFAULT_ROOT_FOLDER } = {}) {
   const check = await inspectSavedFolder({ verifyExists: true });
   if (check.status !== 'granted' || !check.handle) {
-    return { ok: false, status: check.status, error: 'Hedef klasöre erişilemiyor veya izin yenilenmeli.' };
+    return { ok: false, status: check.status, error: 'Target folder is unavailable or permission needs renewal.' };
   }
 
   // Kök klasör doğrudan Instagram_Downloader değilse içinde Instagram_Downloader alt klasörü var mı bak

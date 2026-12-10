@@ -23,6 +23,27 @@ import {
   recordWhatsNew,
   checkForUpdates
 } from './shared/updater.js';
+import {
+  LANGUAGE_STORAGE_KEY,
+  resolveLanguage
+} from './shared/i18n.js';
+
+let bgUiLang = resolveLanguage('auto');
+function bgT(en, tr) {
+  return bgUiLang === 'tr' ? tr : en;
+}
+try {
+  chrome.storage.local.get([LANGUAGE_STORAGE_KEY], (res) => {
+    if (!chrome.runtime.lastError) {
+      bgUiLang = resolveLanguage(res && res[LANGUAGE_STORAGE_KEY]);
+    }
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes[LANGUAGE_STORAGE_KEY]) {
+      bgUiLang = resolveLanguage(changes[LANGUAGE_STORAGE_KEY].newValue);
+    }
+  });
+} catch (_) {}
 
 const BACKUP_FILENAME = 'Instagram_Downloader/_ig_downloader_history.json';
 const BACKUP_ARCHIVE_DIR = 'Instagram_Downloader/_backups';
@@ -135,19 +156,19 @@ function updateExtensionBadge() {
   if (!chrome.action) return;
   const status = directFolderState.status;
   const folderName = directFolderState.folderName;
-  const label = folderName ? `"${folderName}"` : 'hedef klasör';
+  const label = folderName ? `"${folderName}"` : bgT('target folder', 'hedef klasör');
 
   const folderIssue = status && status !== 'granted' && status !== 'inactive';
 
   if (folderIssue) {
     const badgeColor = '#dc2626';
-    let title = 'IG Downloader Pro — Hedef klasör uyarısı';
+    let title = bgT('IG Downloader Pro — Target folder warning', 'IG Downloader Pro — Hedef klasör uyarısı');
     if (status === 'missing_folder') {
-      title = `IG Downloader Pro — ${label} bulunamadı (taşınmış/silinmiş). Yeni klasör seçin.`;
+      title = bgT(`IG Downloader Pro — ${label} not found (moved/deleted). Choose a new folder.`, `IG Downloader Pro — ${label} bulunamadı (taşınmış/silinmiş). Yeni klasör seçin.`);
     } else if (status === 'needs_permission') {
-      title = `IG Downloader Pro — ${label} için yazma izni yenilenmeli.`;
+      title = bgT(`IG Downloader Pro — Write permission for ${label} needs renewal.`, `IG Downloader Pro — ${label} için yazma izni yenilenmeli.`);
     } else if (status === 'not_configured') {
-      title = 'IG Downloader Pro — Doğrudan Klasöre Yaz açık, hedef klasör seçilmedi.';
+      title = bgT('IG Downloader Pro — Direct Folder Write is enabled, target folder not selected.', 'IG Downloader Pro — Doğrudan Klasöre Yaz açık, hedef klasör seçilmedi.');
     }
 
     chrome.action.setBadgeBackgroundColor({ color: badgeColor });
@@ -196,7 +217,7 @@ function updateExtensionBadge() {
     if (chrome.action.setTitle) {
       chrome.action.setTitle({
         title: status === 'granted' && folderName
-          ? `IG Downloader Pro — Aktif klasör: ${folderName}`
+          ? bgT(`IG Downloader Pro — Active folder: ${folderName}`, `IG Downloader Pro — Aktif klasör: ${folderName}`)
           : 'IG Downloader Pro'
       });
     }
@@ -209,19 +230,28 @@ function notifyDirectFolderIssue(status, folderName) {
   if (now - lastFolderNotifyAt < 25000) return;
   lastFolderNotifyAt = now;
 
-  const label = folderName ? `"${folderName}"` : 'hedef klasör';
+  const label = folderName ? `"${folderName}"` : bgT('target folder', 'hedef klasör');
   let title;
   let message;
 
   if (status === 'missing_folder') {
-    title = 'IG Downloader Pro — Hedef Klasör Bulunamadı';
-    message = `${label} taşınmış, silinmiş veya erişilemiyor. Yanlış yere indirme yapmamak için kuyruk duraklatıldı. Yeni klasör seçmek için tıklayın.`;
+    title = bgT('IG Downloader Pro — Target Folder Not Found', 'IG Downloader Pro — Hedef Klasör Bulunamadı');
+    message = bgT(
+      `${label} was moved, deleted, or is unavailable. Queue is paused to avoid saving to the wrong folder. Click to choose a new folder.`,
+      `${label} taşınmış, silinmiş veya erişilemiyor. Yanlış yere indirme yapmamak için kuyruk duraklatıldı. Yeni klasör seçmek için tıklayın.`
+    );
   } else if (status === 'needs_permission') {
-    title = 'IG Downloader Pro — Klasör İzni Gerekiyor';
-    message = `${label} klasörüne yazma izni yenilenmeli. İndirmeler duraklatıldı; tek tıkla izin vermek için tıklayın.`;
+    title = bgT('IG Downloader Pro — Folder Permission Needed', 'IG Downloader Pro — Klasör İzni Gerekiyor');
+    message = bgT(
+      `Write permission for ${label} needs renewal. Downloads are paused; click to approve in one click.`,
+      `${label} klasörüne yazma izni yenilenmeli. İndirmeler duraklatıldı; tek tıkla izin vermek için tıklayın.`
+    );
   } else {
-    title = 'IG Downloader Pro — Hedef Klasör Seçilmedi';
-    message = 'Doğrudan Klasöre Yaz modu açık ancak hedef klasör seçili değil. Klasör seçmek için tıklayın.';
+    title = bgT('IG Downloader Pro — Target Folder Not Selected', 'IG Downloader Pro — Hedef Klasör Seçilmedi');
+    message = bgT(
+      'Direct Folder Write is enabled, but no target folder is selected. Click to choose a folder.',
+      'Doğrudan Klasöre Yaz modu açık ancak hedef klasör seçili değil. Klasör seçmek için tıklayın.'
+    );
   }
 
   chrome.notifications.create(`ig_dl_folder_issue_${now}`, {
@@ -307,8 +337,8 @@ async function handleFolderUnavailable(status, targetTabId = null) {
   if (bulkJob.active && !bulkJob.paused) {
     await pauseBackgroundProfileDownload();
     bulkJob.statusText = status === 'missing_folder'
-      ? 'Duraklatıldı — Hedef klasör bulunamadı'
-      : 'Duraklatıldı — Klasör izni yenilenmeli';
+      ? bgT('Paused — Target folder not found', 'Duraklatıldı — Hedef klasör bulunamadı')
+      : bgT('Paused — Folder permission needs renewal', 'Duraklatıldı — Klasör izni yenilenmeli');
     broadcastBulkStatus();
   }
 
@@ -354,8 +384,8 @@ async function checkStandardModePathConflict(downloadId, expectedRelativePath) {
         chrome.notifications.create(`ig_dl_conflict_hint_${Date.now()}`, {
           type: 'basic',
           iconUrl: chrome.runtime.getURL('icons/icon128.png'),
-          title: 'IG Downloader Pro — Klasör Çakışması Algılandı',
-          message: 'Başka bir eklenti IG Downloader klasör yolunu ezdi. Çakışmasız indirme için "Doğrudan Klasöre Yaz" modunu açmak üzere tıklayın.',
+          title: bgT('IG Downloader Pro — Folder Conflict Detected', 'IG Downloader Pro — Klasör Çakışması Algılandı'),
+          message: bgT('Another extension overrode IG Downloader\'s folder path. Click to enable "Direct Folder Write" for conflict-free downloads.', 'Başka bir eklenti IG Downloader klasör yolunu ezdi. Çakışmasız indirme için "Doğrudan Klasöre Yaz" modunu açmak üzere tıklayın.'),
           priority: 2
         });
       }
@@ -568,10 +598,11 @@ async function forceResetBulkState() {
   bulkJob.paused = false;
   bulkJob.abortRequested = false;
   bulkJob.phase = 'idle';
-  bulkJob.statusText = 'Sıfırlandı';
+  bulkJob.statusText = bgT('Reset', 'Sıfırlandı');
   bulkJob.stopReason = null;
   bulkQueue = [];
   pausedForFolderIssue = false;
+  resetDomBulkMirror();
   persistBulkQueue();
   clearActiveBulkSession();
   stopBulkKeepAlive();
@@ -582,7 +613,7 @@ async function forceResetBulkState() {
 
 async function inspectProfileRecord(rawUsername) {
   const target = String(rawUsername || '').trim().replace(/^@+/, '').toLowerCase();
-  if (!target) return { success: false, error: 'Kullanıcı adı girin.' };
+  if (!target) return { success: false, error: bgT('Enter a username.', 'Kullanıcı adı girin.') };
 
   return new Promise((resolve) => {
     const safeKey = storageKeyForHistoryUser(target);
@@ -646,7 +677,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
   if (PRIVILEGED_EXTENSION_ACTIONS.has(request.action) && !isExtensionPageSender(sender)) {
     console.warn(`[IG Downloader] Yetkisiz kaynak engellendi (${request.action})`);
-    sendResponse({ success: false, ok: false, error: 'Yetkisiz istek kaynağı.' });
+    sendResponse({ success: false, ok: false, error: bgT('Unauthorized request source.', 'Yetkisiz istek kaynağı.') });
     return false;
   }
 
@@ -745,6 +776,31 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === 'STOP_PROFILE_BULK_DOWNLOAD') {
     stopBackgroundProfileDownload().then(sendResponse);
     return true;
+  }
+  if (request.action === 'REPORT_DOM_BULK_STATUS') {
+    const tabId = sender?.tab?.id ?? null;
+    if (request.active) {
+      domBulkMirror = {
+        active: true,
+        paused: Boolean(request.paused),
+        tabId,
+        mode: request.mode === 'saved' ? 'saved' : 'profile',
+        username: request.username || null,
+        collectionName: request.collectionName || null,
+        checkpointKey: request.checkpointKey || null,
+        phase: request.paused ? 'paused' : (request.phase || 'posts'),
+        statusText: request.statusText || bgT('Downloading...', 'İndiriliyor...'),
+        downloadedCount: Math.max(0, Number(request.downloadedCount) || 0),
+        skippedCount: Math.max(0, Number(request.skippedCount) || 0),
+        errorCount: Math.max(0, Number(request.errorCount) || 0),
+        updatedAt: Date.now()
+      };
+    } else if (!domBulkMirror.tabId || domBulkMirror.tabId === tabId || tabId === null) {
+      resetDomBulkMirror();
+    }
+    notifySidePanelBulkRefresh();
+    sendResponse({ ok: true, status: getPublicBulkStatus() });
+    return false;
   }
   if (request.action === 'GET_BULK_STATUS') {
     const cpKey = request.checkpointKey || request.username;
@@ -920,12 +976,16 @@ chrome.runtime.onInstalled.addListener((details) => {
       for (const tab of tabs) {
         chrome.scripting.executeScript({
           target: { tabId: tab.id },
-          func: () => {
+          args: [bgUiLang],
+          func: (lang) => {
             if (document.getElementById('ig-dl-update-banner')) return;
+            const isTr = lang === 'tr';
             const div = document.createElement('div');
             div.id = 'ig-dl-update-banner';
             div.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#ed4956;color:white;padding:12px 24px;border-radius:8px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,0.3);text-align:center;';
-            div.innerHTML = 'IG Downloader Pro güncellendi!<br><a href="#" id="ig-dl-reload-btn" style="color:white;text-decoration:underline;font-weight:bold;">Tıklayıp sayfayı yenileyin</a>';
+            div.innerHTML = isTr
+              ? 'IG Downloader Pro güncellendi!<br><a href="#" id="ig-dl-reload-btn" style="color:white;text-decoration:underline;font-weight:bold;">Tıklayıp sayfayı yenileyin</a>'
+              : 'IG Downloader Pro updated!<br><a href="#" id="ig-dl-reload-btn" style="color:white;text-decoration:underline;font-weight:bold;">Click to refresh the page</a>';
             document.body.appendChild(div);
 
             document.getElementById('ig-dl-reload-btn').addEventListener('click', (e) => {
@@ -947,6 +1007,10 @@ const sniffedVideosByTab = new Map(); // tabId -> string[] (son 5 URL)
 if (chrome.tabs && chrome.tabs.onRemoved) {
   chrome.tabs.onRemoved.addListener((tabId) => {
     sniffedVideosByTab.delete(tabId);
+    if (domBulkMirror.active && domBulkMirror.tabId === tabId) {
+      resetDomBulkMirror();
+      notifySidePanelBulkRefresh();
+    }
   });
 }
 
@@ -1087,7 +1151,7 @@ async function ensureOffscreenDocument() {
   creatingOffscreenPromise = chrome.offscreen.createDocument({
     url: OFFSCREEN_DOCUMENT_PATH,
     reasons: [chrome.offscreen.Reason ? chrome.offscreen.Reason.BLOBS : 'BLOBS'],
-    justification: 'Medya dosyalarını blob URL olarak indirerek harici indirme yöneticisi çakışmalarını önlemek.'
+    justification: 'Create blob URLs and handle File System Access API writes to prevent external download manager conflicts.'
   });
 
   try {
@@ -1664,12 +1728,12 @@ function getDownloadedProfilesList() {
 async function scanDirectFolderIntoHistory() {
   const modeCfg = await getDownloadModeSettings();
   if (modeCfg.downloadMode !== 'direct_folder') {
-    return { success: false, error: 'Klasör tarama yalnızca Doğrudan Klasöre Yaz modunda çalışır.' };
+    return { success: false, error: bgT('Folder scan only works in Direct Folder Write mode.', 'Klasör tarama yalnızca Doğrudan Klasöre Yaz modunda çalışır.') };
   }
 
   const scanRes = await scanDirectFolderMediaHistory({ configuredDownloadFolder: 'Instagram_Downloader' });
   if (!scanRes || !scanRes.ok) {
-    return { success: false, error: (scanRes && scanRes.error) || 'Klasör taranamadı.' };
+    return { success: false, error: (scanRes && scanRes.error) || bgT('Could not scan folder.', 'Klasör taranamadı.') };
   }
 
   const scannedUsers = scanRes.users || {};
@@ -1735,7 +1799,7 @@ function deleteProfileHistory(username) {
   return withStorageLock('history', () => new Promise((resolve) => {
     const target = String(username || '').trim().toLowerCase();
     if (!target) {
-      resolve({ success: false, error: 'Geçersiz kullanıcı adı.' });
+      resolve({ success: false, error: bgT('Invalid username.', 'Geçersiz kullanıcı adı.') });
       return;
     }
 
@@ -1971,7 +2035,7 @@ async function exportHistoryToJsonFile({ silent = false, allowEmpty = false, for
           };
           updateExtensionBadge();
           notifyDirectFolderIssue(err.folderErrorCode, directFolderState.folderName);
-          return { success: false, error: 'Hedef klasör erişilemiyor veya izin yenilenmeli' };
+          return { success: false, error: bgT('Target folder is unavailable or permission needs renewal', 'Hedef klasör erişilemiyor veya izin yenilenmeli') };
         }
         throw err;
       }
@@ -1999,7 +2063,7 @@ async function exportHistoryToJsonFile({ silent = false, allowEmpty = false, for
     const outcome = await waitForDownloadCompletion(downloadId, 20000);
 
     if (!outcome.success) {
-      return { success: false, error: outcome.error || 'Yedek yazılamadı' };
+      return { success: false, error: outcome.error || bgT('Could not write backup', 'Yedek yazılamadı') };
     }
 
     // Otomatik yedeklemede Chrome'un İndirilenler geçmiş çubuğunu kirletmemek için yalnızca listeden gizle (diskteki dosya korunur)
@@ -2055,7 +2119,7 @@ async function maybeTriggerAutoBackup({ forceIfUnsaved = false } = {}) {
 async function importHistoryFromJson(payload) {
   try {
     if (!payload || typeof payload !== 'object') {
-      return { success: false, error: 'Geçersiz JSON dosyası' };
+      return { success: false, error: bgT('Invalid JSON file', 'Geçersiz JSON dosyası') };
     }
 
     const incomingHistory = payload.history;
@@ -2065,7 +2129,7 @@ async function importHistoryFromJson(payload) {
       (!incomingHistory || typeof incomingHistory !== 'object' || Array.isArray(incomingHistory)) &&
       (!incomingShortcodes || typeof incomingShortcodes !== 'object' || Array.isArray(incomingShortcodes))
     ) {
-      return { success: false, error: 'Bu dosya geçerli bir IG Downloader yedeği değil' };
+      return { success: false, error: bgT('This file is not a valid IG Downloader backup', 'Bu dosya geçerli bir IG Downloader yedeği değil') };
     }
 
     const existing = await new Promise((resolve) => chrome.storage.local.get(null, resolve));
@@ -2298,15 +2362,15 @@ function notifyBulkJobCompleted({ label, downloadedCount, skippedCount, errorCou
   try {
     if (!chrome.notifications || !chrome.notifications.create) return;
     const parts = [];
-    if (downloadedCount > 0) parts.push(`${downloadedCount} yeni indirildi`);
-    if (skippedCount > 0) parts.push(`${skippedCount} zaten mevcut`);
-    if (errorCount > 0) parts.push(`${errorCount} hata`);
-    const summary = parts.length > 0 ? parts.join(' · ') : 'Yeni gönderi bulunmadı';
-    const nextHint = nextLabel ? `\nSıradaki başlatılıyor: ${nextLabel}` : '';
+    if (downloadedCount > 0) parts.push(bgT(`${downloadedCount} new downloaded`, `${downloadedCount} yeni indirildi`));
+    if (skippedCount > 0) parts.push(bgT(`${skippedCount} already exist`, `${skippedCount} zaten mevcut`));
+    if (errorCount > 0) parts.push(bgT(`${errorCount} errors`, `${errorCount} hata`));
+    const summary = parts.length > 0 ? parts.join(' · ') : bgT('No new posts found', 'Yeni gönderi bulunmadı');
+    const nextHint = nextLabel ? bgT(`\nStarting next: ${nextLabel}`, `\nSıradaki başlatılıyor: ${nextLabel}`) : '';
     chrome.notifications.create(`ig_dl_bulk_done_${Date.now()}`, {
       type: 'basic',
       iconUrl: chrome.runtime.getURL('icons/icon128.png'),
-      title: `IG Downloader Pro · ${label} tamamlandı`,
+      title: bgT(`IG Downloader Pro · ${label} completed`, `IG Downloader Pro · ${label} tamamlandı`),
       message: `${summary}${nextHint}`,
       priority: 1
     }, () => {
@@ -2315,9 +2379,81 @@ function notifyBulkJobCompleted({ label, downloadedCount, skippedCount, errorCou
   } catch (_) {}
 }
 
+let domBulkMirror = {
+  active: false,
+  paused: false,
+  tabId: null,
+  mode: 'profile',
+  username: null,
+  collectionName: null,
+  checkpointKey: null,
+  phase: 'idle',
+  statusText: '',
+  downloadedCount: 0,
+  skippedCount: 0,
+  errorCount: 0,
+  updatedAt: 0
+};
+
+function resetDomBulkMirror() {
+  domBulkMirror = {
+    active: false,
+    paused: false,
+    tabId: null,
+    mode: 'profile',
+    username: null,
+    collectionName: null,
+    checkpointKey: null,
+    phase: 'idle',
+    statusText: '',
+    downloadedCount: 0,
+    skippedCount: 0,
+    errorCount: 0,
+    updatedAt: 0
+  };
+}
+
+function notifySidePanelBulkRefresh(statusSnapshot = null) {
+  try {
+    chrome.runtime.sendMessage(
+      { action: 'PANEL_BULK_REFRESH', status: statusSnapshot || getPublicBulkStatus() },
+      () => { void chrome.runtime.lastError; }
+    );
+  } catch (_) {}
+}
+
 function getPublicBulkStatus() {
+  const mappedQueue = bulkQueue.map((q) => ({
+    username: q.ownerUsername,
+    label: q.label,
+    checkpointKey: q.checkpointKey
+  }));
+
+  if (!bulkJob.active && domBulkMirror.active) {
+    return {
+      active: true,
+      source: 'dom',
+      paused: Boolean(domBulkMirror.paused),
+      mode: domBulkMirror.mode || 'profile',
+      username: domBulkMirror.username,
+      collectionName: domBulkMirror.collectionName || null,
+      checkpointKey: domBulkMirror.checkpointKey || null,
+      tabId: domBulkMirror.tabId || null,
+      phase: domBulkMirror.paused ? 'paused' : (domBulkMirror.phase || 'posts'),
+      statusText: domBulkMirror.statusText,
+      downloadedCount: domBulkMirror.downloadedCount || 0,
+      skippedCount: domBulkMirror.skippedCount || 0,
+      errorCount: domBulkMirror.errorCount || 0,
+      pagesFetched: 0,
+      stopReason: null,
+      queue: mappedQueue,
+      queueLength: bulkQueue.length
+    };
+  }
+
   return {
     active: bulkJob.active,
+    source: 'bg',
     paused: Boolean(bulkJob.paused),
     mode: bulkJob.mode || 'profile',
     username: bulkJob.username,
@@ -2331,17 +2467,14 @@ function getPublicBulkStatus() {
     errorCount: bulkJob.errorCount,
     pagesFetched: bulkJob.pagesFetched,
     stopReason: bulkJob.stopReason,
-    queue: bulkQueue.map((q) => ({
-      username: q.ownerUsername,
-      label: q.label,
-      checkpointKey: q.checkpointKey
-    })),
+    queue: mappedQueue,
     queueLength: bulkQueue.length
   };
 }
 
 function broadcastBulkStatus() {
   const snapshot = getPublicBulkStatus();
+  notifySidePanelBulkRefresh(snapshot);
   // Açık Instagram sekmelerine canlı durum gönder
   try {
     chrome.tabs.query({ url: '*://*.instagram.com/*' }, (tabs) => {
@@ -2357,13 +2490,14 @@ function broadcastBulkStatus() {
 
 async function clearUserHistory(rawUsername) {
   const lowerUser = String(rawUsername || '').trim().toLowerCase();
-  if (!lowerUser) return { success: false, error: 'Kullanıcı adı eksik' };
+  if (!lowerUser) return { success: false, error: bgT('Username is missing', 'Kullanıcı adı eksik') };
 
-  // Bu profil için aktif veya duraklatılmış bir arka plan indirmesi varsa önce iptal et
+  // Bu profil için aktif veya duraklatılmış bir arka plan / DOM indirmesi varsa önce iptal et
   if (
-    bulkJob.active &&
-    ((bulkJob.username && bulkJob.username.toLowerCase() === lowerUser) ||
-      (bulkJob.savedByUsername && bulkJob.savedByUsername.toLowerCase() === lowerUser))
+    (bulkJob.active &&
+      ((bulkJob.username && bulkJob.username.toLowerCase() === lowerUser) ||
+        (bulkJob.savedByUsername && bulkJob.savedByUsername.toLowerCase() === lowerUser))) ||
+    (domBulkMirror.active && domBulkMirror.username && domBulkMirror.username.toLowerCase() === lowerUser)
   ) {
     await stopBackgroundProfileDownload();
   }
@@ -2404,14 +2538,15 @@ async function clearUserHistory(rawUsername) {
 }
 
 async function clearAllHistory() {
-  // Aktif bir arka plan indirmesi varsa önce güvenli şekilde durdur
-  if (bulkJob.active) {
+  // Aktif bir arka plan veya DOM toplu indirmesi varsa önce güvenli şekilde durdur
+  if (bulkJob.active || domBulkMirror.active) {
     await stopBackgroundProfileDownload();
   }
 
   const preservedSettingsKeys = new Set([
     'carouselMode',
     'theme',
+    'language',
     'autoBackup',
     'allowRedownload',
     'downloadMode',
@@ -2491,7 +2626,7 @@ function classifyInstagramApiResponse(status, text, parsedJson) {
     combined.includes('login_required') ||
     status === 401
   ) {
-    return { kind: 'HARD_STOP', reason: 'Instagram güvenlik/oturum uyarısı algılandı' };
+    return { kind: 'HARD_STOP', reason: bgT('Instagram security/session warning detected', 'Instagram güvenlik/oturum uyarısı algılandı') };
   }
 
   if (
@@ -2500,7 +2635,7 @@ function classifyInstagramApiResponse(status, text, parsedJson) {
     combined.includes('rate limit') ||
     combined.includes('too many requests')
   ) {
-    return { kind: 'RATE_LIMIT', reason: 'Instagram hız sınırı (429)' };
+    return { kind: 'RATE_LIMIT', reason: bgT('Instagram rate limit (429)', 'Instagram hız sınırı (429)') };
   }
 
   if (status >= 400 || !parsedJson) {
@@ -2510,36 +2645,102 @@ function classifyInstagramApiResponse(status, text, parsedJson) {
   return { kind: 'OK', reason: null };
 }
 
-async function fetchJsonSafely(url, options, timeoutMs = 35000) {
+function parseAndClassifyRawFetch(status, text) {
+  let trimmed = (text || '').trim();
+  if (trimmed.startsWith('for (;;);')) trimmed = trimmed.slice(9).trim();
+
+  let json = null;
+  if (trimmed && !trimmed.startsWith('<')) {
+    try {
+      json = JSON.parse(trimmed);
+    } catch (_) {
+      // NDJSON satırı varsa ilk data nesnesini dene
+      const lines = trimmed.split(/\r?\n/);
+      for (const line of lines) {
+        const t = line.trim();
+        if (!t.startsWith('{')) continue;
+        try {
+          const obj = JSON.parse(t);
+          if (obj?.data || obj?.items || obj?.user) { json = obj; break; }
+        } catch (__) {}
+      }
+    }
+  }
+
+  const classification = classifyInstagramApiResponse(status, trimmed, json);
+  return { status, json, classification };
+}
+
+function tryFetchViaInstagramTab(tabId, url, options, timeoutMs) {
+  return new Promise((resolve) => {
+    if (typeof tabId !== 'number' || tabId < 0 || typeof url !== 'string' || !url.startsWith('https://www.instagram.com/')) {
+      return resolve(null);
+    }
+    let settled = false;
+    const guard = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resolve(null);
+    }, Math.max(5000, timeoutMs + 1500));
+
+    try {
+      chrome.tabs.sendMessage(
+        tabId,
+        {
+          action: 'IG_TAB_FETCH_JSON',
+          url,
+          method: (options && options.method) || 'GET',
+          headers: (options && options.headers) || {},
+          body: options && options.body != null ? String(options.body) : null,
+          timeoutMs
+        },
+        (res) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(guard);
+          if (chrome.runtime.lastError || !res || !res.proxied) {
+            resolve(null);
+            return;
+          }
+          resolve(res);
+        }
+      );
+    } catch (_) {
+      if (!settled) {
+        settled = true;
+        clearTimeout(guard);
+        resolve(null);
+      }
+    }
+  });
+}
+
+async function fetchJsonSafely(url, options, timeoutMs = 35000, preferTabId = null) {
+  const targetTabId = typeof preferTabId === 'number'
+    ? preferTabId
+    : (bulkJob && bulkJob.active && typeof bulkJob.tabId === 'number' ? bulkJob.tabId : null);
+
+  if (typeof targetTabId === 'number' && targetTabId >= 0) {
+    const proxied = await tryFetchViaInstagramTab(targetTabId, url, options, timeoutMs);
+    if (proxied) {
+      if (proxied.status === 0) {
+        return {
+          status: 0,
+          json: null,
+          classification: { kind: 'ERROR', reason: proxied.error || 'NETWORK_FAILED' }
+        };
+      }
+      return parseAndClassifyRawFetch(proxied.status, proxied.text);
+    }
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, { credentials: 'include', ...options, signal: controller.signal });
     const status = res.status;
-    let text = await res.text();
-    let trimmed = (text || '').trim();
-    if (trimmed.startsWith('for (;;);')) trimmed = trimmed.slice(9).trim();
-
-    let json = null;
-    if (trimmed && !trimmed.startsWith('<')) {
-      try {
-        json = JSON.parse(trimmed);
-      } catch (_) {
-        // NDJSON satırı varsa ilk data nesnesini dene
-        const lines = trimmed.split(/\r?\n/);
-        for (const line of lines) {
-          const t = line.trim();
-          if (!t.startsWith('{')) continue;
-          try {
-            const obj = JSON.parse(t);
-            if (obj?.data || obj?.items) { json = obj; break; }
-          } catch (__) {}
-        }
-      }
-    }
-
-    const classification = classifyInstagramApiResponse(status, trimmed, json);
-    return { status, json, classification };
+    const text = await res.text();
+    return parseAndClassifyRawFetch(status, text);
   } catch (err) {
     const isTimeout = err && err.name === 'AbortError';
     return {
@@ -2698,7 +2899,7 @@ async function resolveProfileUserIdBg(username, sessionMeta, csrfToken) {
 async function fetchProfilePostsPageBg(username, cursor, sessionMeta, csrfToken, preferredSource = null) {
   const allowRest = !preferredSource || preferredSource === 'rest';
   const allowGraphql = !preferredSource || preferredSource === 'graphql';
-  let lastClassification = { kind: 'ERROR', reason: 'Sayfa alınamadı' };
+  let lastClassification = { kind: 'ERROR', reason: bgT('Could not fetch page', 'Sayfa alınamadı') };
 
   if (allowRest) {
     // Katman 1: REST /api/v1/feed/user/{username}/username/?count=12 (tam video_versions & carousel içerir!)
@@ -2753,6 +2954,7 @@ async function fetchProfilePostsPageBg(username, cursor, sessionMeta, csrfToken,
   // Katman 3: Canlı yakalanan PolarisProfilePosts GraphQL doc_id yedeği (yalnızca cursor yoksa veya GraphQL cursor ise!)
   if (allowGraphql && (!cursor || preferredSource === 'graphql')) {
     const gqlDocIds = Array.isArray(sessionMeta?.profilePostsDocIds) ? sessionMeta.profilePostsDocIds : [];
+    const gqlEndpoints = ['https://www.instagram.com/graphql/query', 'https://www.instagram.com/api/graphql'];
     for (const docId of gqlDocIds) {
       const vars = JSON.stringify({
         username,
@@ -2765,28 +2967,32 @@ async function fetchProfilePostsPageBg(username, cursor, sessionMeta, csrfToken,
       if (sessionMeta?.lsd) body.set('lsd', sessionMeta.lsd);
       if (sessionMeta?.fbDtsg) body.set('fb_dtsg', sessionMeta.fbDtsg);
 
-      const gqlRes = await fetchJsonSafely('https://www.instagram.com/graphql/query', {
-        method: 'POST',
-        headers: buildBgInstagramHeaders(sessionMeta, csrfToken, { 'content-type': 'application/x-www-form-urlencoded' }),
-        body: body.toString()
-      });
+      for (const endpoint of gqlEndpoints) {
+        const gqlRes = await fetchJsonSafely(endpoint, {
+          method: 'POST',
+          headers: buildBgInstagramHeaders(sessionMeta, csrfToken, { 'content-type': 'application/x-www-form-urlencoded' }),
+          body: body.toString()
+        });
 
-      if (gqlRes.classification.kind === 'HARD_STOP' || gqlRes.classification.kind === 'RATE_LIMIT') {
-        return { classification: gqlRes.classification, rawNodes: [], hasMore: false, nextCursor: null, source: 'graphql' };
-      }
+        if (gqlRes.classification.kind === 'HARD_STOP' || gqlRes.classification.kind === 'RATE_LIMIT') {
+          return { classification: gqlRes.classification, rawNodes: [], hasMore: false, nextCursor: null, source: 'graphql' };
+        }
 
-      const conn = gqlRes.json?.data?.xdt_api__v1__feed__user_timeline_graphql_connection;
-      if (conn && Array.isArray(conn.edges)) {
-        const nodes = conn.edges.map((e) => e && e.node).filter(Boolean);
-        const firstUserPk = nodes[0]?.user?.pk || nodes[0]?.user?.id || null;
-        return {
-          classification: { kind: 'OK', reason: null },
-          rawNodes: nodes,
-          hasMore: Boolean(conn.page_info?.has_next_page && conn.page_info?.end_cursor),
-          nextCursor: conn.page_info?.end_cursor || null,
-          discoveredUserId: firstUserPk ? String(firstUserPk) : null,
-          source: 'graphql'
-        };
+        const conn = gqlRes.json?.data?.xdt_api__v1__feed__user_timeline_graphql_connection;
+        if (conn && Array.isArray(conn.edges)) {
+          const nodes = conn.edges.map((e) => e && e.node).filter(Boolean);
+          const firstUserPk = nodes[0]?.user?.pk || nodes[0]?.user?.id || null;
+          return {
+            classification: { kind: 'OK', reason: null },
+            rawNodes: nodes,
+            hasMore: Boolean(conn.page_info?.has_next_page && conn.page_info?.end_cursor),
+            nextCursor: conn.page_info?.end_cursor || null,
+            discoveredUserId: firstUserPk ? String(firstUserPk) : null,
+            source: 'graphql'
+          };
+        }
+
+        if (gqlRes.status !== 404) break;
       }
     }
   }
@@ -2903,7 +3109,7 @@ function isNetworkErrorCode(code) {
 async function waitUntilOnlineBg(previousPhase, runId = bulkJob.runId) {
   if (bulkJob.runId !== runId) return false;
   bulkJob.phase = 'offline';
-  bulkJob.statusText = 'İnternet kesildi — bağlantı bekleniyor...';
+  bulkJob.statusText = bgT('Internet disconnected — waiting for connection...', 'İnternet kesildi — bağlantı bekleniyor...');
   broadcastBulkStatus();
 
   // Tarayıcı çevrimdışı bildiriyorsa tekrar çevrimiçi olmasını bekle
@@ -2915,7 +3121,7 @@ async function waitUntilOnlineBg(previousPhase, runId = bulkJob.runId) {
       const ok = await humanDelay(2500, 3500, runId);
       if (!ok) return false;
       bulkJob.phase = previousPhase;
-      bulkJob.statusText = 'Bağlantı geri geldi, devam ediliyor...';
+      bulkJob.statusText = bgT('Connection restored, resuming...', 'Bağlantı geri geldi, devam ediliyor...');
       broadcastBulkStatus();
       return true;
     }
@@ -2985,14 +3191,18 @@ async function startBackgroundProfileDownload(request, tabId) {
   const { username, sessionMeta, csrfToken, startTab, mode, collectionId, collectionName, savedByUsername } = request || {};
   const isSavedMode = mode === 'saved';
   const ownerUsername = savedByUsername || username;
-  if (!ownerUsername) return { started: false, error: 'Kullanıcı adı eksik' };
+  if (!ownerUsername) return { started: false, error: bgT('Username is missing', 'Kullanıcı adı eksik') };
 
   const checkpointKey = isSavedMode
     ? `saved:${ownerUsername.toLowerCase()}:${collectionId || 'all-posts'}`
     : ownerUsername.toLowerCase();
   const displayLabel = isSavedMode
-    ? `${collectionName || 'Kaydedilenler'} (@${ownerUsername})`
+    ? `${collectionName || bgT('Saved', 'Kaydedilenler')} (@${ownerUsername})`
     : `@${ownerUsername}`;
+
+  if (domBulkMirror.active && (domBulkMirror.tabId === tabId || domBulkMirror.checkpointKey === checkpointKey)) {
+    resetDomBulkMirror();
+  }
 
   if (bulkJob.active || bulkStartLock) {
     if (bulkJob.checkpointKey === checkpointKey) {
@@ -3060,8 +3270,8 @@ async function startBackgroundProfileDownload(request, tabId) {
     tabId,
     phase: 'starting',
     statusText: (savedCheckpoint && !savedCheckpoint.completed && savedCheckpoint.cursor)
-      ? 'Yeni gönderiler kontrol ediliyor...'
-      : 'Bağlanıyor...',
+      ? bgT('Checking for new posts...', 'Yeni gönderiler kontrol ediliyor...')
+      : bgT('Connecting...', 'Bağlanıyor...'),
     downloadedCount: 0,
     skippedCount: 0,
     errorCount: 0,
@@ -3101,7 +3311,7 @@ async function startBackgroundProfileDownload(request, tabId) {
     bulkJob.active = false;
     bulkJob.phase = 'error';
     bulkJob.stopReason = firstPageResult.classification.reason;
-    bulkJob.statusText = 'Güvenlik uyarısı nedeniyle durduruldu';
+    bulkJob.statusText = bgT('Stopped due to security warning', 'Güvenlik uyarısı nedeniyle durduruldu');
     stopBulkKeepAlive();
     clearActiveBulkSession();
     broadcastBulkStatus();
@@ -3109,10 +3319,29 @@ async function startBackgroundProfileDownload(request, tabId) {
   }
 
   if (firstPageResult.classification.kind !== 'OK' && firstPageResult.rawNodes.length === 0) {
-    // İlk sayfada API yanıt vermediyse mevcut DOM kaydırma moduna sorunsuz düş
+    // İlk sayfada API yanıt vermediyse mevcut DOM kaydırma moduna sorunsuz düş;
+    // Yan Paneldeki Duraklat/İptal kartının kaybolmaması için DOM yansımasını anında hazırla
     bulkJob.active = false;
+    bulkJob.paused = false;
     bulkJob.phase = 'idle';
+    bulkJob.statusText = '';
     stopBulkKeepAlive();
+    domBulkMirror = {
+      active: true,
+      paused: false,
+      tabId,
+      mode: isSavedMode ? 'saved' : 'profile',
+      username: ownerUsername,
+      collectionName: isSavedMode ? (collectionName || 'All_Posts') : null,
+      checkpointKey,
+      phase: 'starting',
+      statusText: bgT('Scanning...', 'Taranıyor...'),
+      downloadedCount: 0,
+      skippedCount: 0,
+      errorCount: 0,
+      updatedAt: Date.now()
+    };
+    notifySidePanelBulkRefresh();
     return { started: false, fallbackToDom: true };
   }
 
@@ -3127,8 +3356,8 @@ async function startBackgroundProfileDownload(request, tabId) {
   if (isPrivateUnfollowed && firstPageResult.rawNodes.length === 0) {
     bulkJob.active = false;
     bulkJob.phase = 'done';
-    bulkJob.stopReason = 'Bu hesap gizli — indirilebilmesi için takip etmelisiniz';
-    bulkJob.statusText = 'Gizli hesap (takip edilmiyor)';
+    bulkJob.stopReason = bgT('This account is private — you must follow it to download', 'Bu hesap gizli — indirilebilmesi için takip etmelisiniz');
+    bulkJob.statusText = bgT('Private account (not following)', 'Gizli hesap (takip edilmiyor)');
     stopBulkKeepAlive();
     clearActiveBulkSession();
     broadcastBulkStatus();
@@ -3152,7 +3381,7 @@ async function startBackgroundProfileDownload(request, tabId) {
 
   // İlk sayfa sorgulanırken başka bir işlem sıfırladıysa veya iptal edildiyse döngüyü başlatma
   if (bulkJob.runId !== myRunId || bulkJob.abortRequested || !bulkJob.active) {
-    return { started: false, error: 'İptal edildi' };
+    return { started: false, error: bgT('Canceled', 'İptal edildi') };
   }
 
   // Arka plan döngüsünü asenkron başlat (message response hemen döner)
@@ -3179,6 +3408,21 @@ function getCheckpointToPersist() {
 }
 
 async function pauseBackgroundProfileDownload() {
+  if (!bulkJob.active && domBulkMirror.active) {
+    domBulkMirror.paused = true;
+    domBulkMirror.phase = 'paused';
+    domBulkMirror.statusText = bgT('Paused — checkpoint saved', 'Duraklatıldı — kaldığı yer kaydedildi');
+    domBulkMirror.updatedAt = Date.now();
+    if (typeof domBulkMirror.tabId === 'number' && domBulkMirror.tabId >= 0) {
+      try {
+        chrome.tabs.sendMessage(domBulkMirror.tabId, { action: 'DOM_BULK_CONTROL', command: 'pause' }, () => {
+          void chrome.runtime.lastError;
+        });
+      } catch (_) {}
+    }
+    notifySidePanelBulkRefresh();
+    return { paused: true, status: getPublicBulkStatus() };
+  }
   if (!bulkJob.active || bulkJob.abortRequested) {
     return { paused: false, status: getPublicBulkStatus() };
   }
@@ -3186,7 +3430,7 @@ async function pauseBackgroundProfileDownload() {
     bulkJob.paused = true;
     bulkJob.previousPhaseBeforePause = bulkJob.phase;
     bulkJob.phase = 'paused';
-    bulkJob.statusText = 'Duraklatıldı — kaldığı yer kaydedildi';
+    bulkJob.statusText = bgT('Paused — checkpoint saved', 'Duraklatıldı — kaldığı yer kaydedildi');
     // PC kapatma / uyku modu için o anki sayfa imlecini ve JSON yedeğini hemen diske yaz!
     const cp = getCheckpointToPersist();
     if (bulkJob.checkpointKey && cp) {
@@ -3209,13 +3453,28 @@ async function pauseBackgroundProfileDownload() {
 }
 
 async function resumeBackgroundProfileDownload() {
+  if (!bulkJob.active && domBulkMirror.active) {
+    domBulkMirror.paused = false;
+    domBulkMirror.phase = 'posts';
+    domBulkMirror.statusText = bgT('Resuming...', 'Devam ediliyor...');
+    domBulkMirror.updatedAt = Date.now();
+    if (typeof domBulkMirror.tabId === 'number' && domBulkMirror.tabId >= 0) {
+      try {
+        chrome.tabs.sendMessage(domBulkMirror.tabId, { action: 'DOM_BULK_CONTROL', command: 'resume' }, () => {
+          void chrome.runtime.lastError;
+        });
+      } catch (_) {}
+    }
+    notifySidePanelBulkRefresh();
+    return { resumed: true, status: getPublicBulkStatus() };
+  }
   if (!bulkJob.active || bulkJob.abortRequested) {
     return { resumed: false, status: getPublicBulkStatus() };
   }
   if (bulkJob.paused) {
     bulkJob.paused = false;
-    bulkJob.phase = bulkJob.currentTabForPause || (bulkJob.mode === 'saved' ? 'saved' : 'posts');
-    bulkJob.statusText = 'Devam ediliyor...';
+    bulkJob.phase = bulkJob.previousPhaseBeforePause || (bulkJob.mode === 'saved' ? 'saved' : 'posts');
+    bulkJob.statusText = bgT('Resuming...', 'Devam ediliyor...');
     if (bulkJob.activeSessionPayload) {
       bulkJob.activeSessionPayload.paused = false;
       saveActiveBulkSession(bulkJob.activeSessionPayload);
@@ -3228,13 +3487,26 @@ async function resumeBackgroundProfileDownload() {
 async function stopBackgroundProfileDownload() {
   bulkQueue = [];
   persistBulkQueue();
+  if (!bulkJob.active && domBulkMirror.active) {
+    const targetTabId = domBulkMirror.tabId;
+    resetDomBulkMirror();
+    if (typeof targetTabId === 'number' && targetTabId >= 0) {
+      try {
+        chrome.tabs.sendMessage(targetTabId, { action: 'DOM_BULK_CONTROL', command: 'stop' }, () => {
+          void chrome.runtime.lastError;
+        });
+      } catch (_) {}
+    }
+    broadcastBulkStatus();
+    return { stopped: true, status: getPublicBulkStatus() };
+  }
   if (!bulkJob.active) {
     broadcastBulkStatus();
     return { stopped: true, status: getPublicBulkStatus() };
   }
   bulkJob.abortRequested = true;
   bulkJob.paused = false;
-  bulkJob.statusText = 'İptal ediliyor...';
+  bulkJob.statusText = bgT('Canceling...', 'İptal ediliyor...');
   broadcastBulkStatus();
   return { stopped: true, status: getPublicBulkStatus() };
 }
@@ -3276,11 +3548,16 @@ async function runBackgroundProfileLoop(initialTab, firstPageResult, sessionMeta
         if (!bulkJob.userId) continue;
       }
 
+      if (!(await waitIfPausedBg(tab, runId))) break;
       bulkJob.phase = tab;
       bulkJob.consecutiveSkips = 0; // Her sekme kendi ardışık atlama sayacını tutar
       bulkJob.statusText = isCompletedBefore
-        ? (tab === 'saved' ? 'Yeni kayıtlılar kontrol ediliyor...' : (tab === 'reels' ? 'Yeni Reels kontrol ediliyor...' : 'Yeni gönderiler kontrol ediliyor...'))
-        : (tab === 'saved' ? 'Kayıtlı gönderiler taranıyor...' : (tab === 'reels' ? 'Reels taranıyor...' : 'Gönderiler taranıyor...'));
+        ? (tab === 'saved'
+          ? bgT('Checking new saved posts...', 'Yeni kayıtlılar kontrol ediliyor...')
+          : (tab === 'reels' ? bgT('Checking new Reels...', 'Yeni Reels kontrol ediliyor...') : bgT('Checking new posts...', 'Yeni gönderiler kontrol ediliyor...')))
+        : (tab === 'saved'
+          ? bgT('Scanning saved posts...', 'Kayıtlı gönderiler taranıyor...')
+          : (tab === 'reels' ? bgT('Scanning Reels...', 'Reels taranıyor...') : bgT('Scanning posts...', 'Gönderiler taranıyor...')));
       broadcastBulkStatus();
 
       let cursor = null;
@@ -3318,7 +3595,7 @@ async function runBackgroundProfileLoop(initialTab, firstPageResult, sessionMeta
           if (!(await waitIfPausedBg(tab, runId))) break;
 
           if (justJumpedToCheckpoint) {
-            bulkJob.statusText = `Kaldığı yerden devam ediliyor (Sayfa ${totalPagesDone + 1})...`;
+            bulkJob.statusText = bgT(`Resuming from checkpoint (Page ${totalPagesDone + 1})...`, `Kaldığı yerden devam ediliyor (Sayfa ${totalPagesDone + 1})...`);
             broadcastBulkStatus();
           }
 
@@ -3361,12 +3638,12 @@ async function runBackgroundProfileLoop(initialTab, firstPageResult, sessionMeta
           bulkJob.rateLimitHits++;
           if (bulkJob.rateLimitHits > 2) {
             hardStopped = true;
-            bulkJob.stopReason = 'Instagram hız sınırı aşıldı; hesap güvenliği için durduruldu';
+            bulkJob.stopReason = bgT('Instagram rate limit exceeded; stopped for account safety', 'Instagram hız sınırı aşıldı; hesap güvenliği için durduruldu');
             break;
           }
           const cooldownSec = bulkJob.rateLimitHits === 1 ? randomInt(60, 75) : randomInt(120, 145);
           bulkJob.phase = 'cooldown';
-          bulkJob.statusText = `Hız sınırı koruması: ${cooldownSec} sn bekleniyor...`;
+          bulkJob.statusText = bgT(`Rate-limit protection: waiting ${cooldownSec}s...`, `Hız sınırı koruması: ${cooldownSec} sn bekleniyor...`);
           broadcastBulkStatus();
           const waited = await humanDelay(cooldownSec * 1000, (cooldownSec + 3) * 1000);
           if (!waited) break;
@@ -3382,7 +3659,7 @@ async function runBackgroundProfileLoop(initialTab, firstPageResult, sessionMeta
             console.warn('[IG Downloader] Kayıtlı imleç geçersiz, 2. sayfadan atlayarak devam ediliyor.');
             cursor = fallbackCursorAfterPage1;
             fallbackCursorAfterPage1 = null;
-            bulkJob.statusText = 'Eski imleç yenileniyor, devam ediliyor...';
+            bulkJob.statusText = bgT('Refreshing old cursor, resuming...', 'Eski imleç yenileniyor, devam ediliyor...');
             broadcastBulkStatus();
             continue;
           }
@@ -3439,7 +3716,7 @@ async function runBackgroundProfileLoop(initialTab, firstPageResult, sessionMeta
             prematureEndRetries++;
             const waitSec = prematureEndRetries * 5;
             console.warn(`[IG Downloader] Erken boş sayfa algılandı (${estScanned}/${bulkJob.expectedPostsCount}), ${waitSec} sn sonra yeniden deneniyor (${prematureEndRetries}/3)...`);
-            bulkJob.statusText = `Instagram boş sayfa döndürdü — yeniden deneniyor (${prematureEndRetries}/3)...`;
+            bulkJob.statusText = bgT(`Instagram returned empty page — retrying (${prematureEndRetries}/3)...`, `Instagram boş sayfa döndürdü — yeniden deneniyor (${prematureEndRetries}/3)...`);
             broadcastBulkStatus();
             const okWait = await humanDelay(waitSec * 1000, (waitSec + 2) * 1000);
             if (!okWait) break;
@@ -3453,7 +3730,7 @@ async function runBackgroundProfileLoop(initialTab, firstPageResult, sessionMeta
           if (clearlyPremature || consecutiveEmptyPages >= 3) {
             // Asla sahte 'completed: true' yazma — kaldığı imleci koru!
             hadApiError = true;
-            bulkJob.stopReason = 'Instagram geçici olarak eksik sayfa döndürdü; kaldığı yer kaydedildi, tekrar tıklayarak devam edebilirsiniz.';
+            bulkJob.stopReason = bgT('Instagram temporarily returned an incomplete page; checkpoint saved, click again to resume.', 'Instagram geçici olarak eksik sayfa döndürdü; kaldığı yer kaydedildi, tekrar tıklayarak devam edebilirsiniz.');
           }
           break;
         }
@@ -3495,8 +3772,8 @@ async function runBackgroundProfileLoop(initialTab, firstPageResult, sessionMeta
 
             if (!bulkJob.paused) {
               bulkJob.statusText = tab === 'saved'
-                ? 'Koleksiyon indiriliyor...'
-                : (tab === 'reels' ? 'Reels indiriliyor...' : 'Arka planda indiriliyor...');
+                ? bgT('Downloading collection...', 'Koleksiyon indiriliyor...')
+                : (tab === 'reels' ? bgT('Downloading Reels...', 'Reels indiriliyor...') : bgT('Downloading in background...', 'Arka planda indiriliyor...'));
               broadcastBulkStatus();
             }
 
@@ -3536,10 +3813,13 @@ async function runBackgroundProfileLoop(initialTab, firstPageResult, sessionMeta
               bulkJob.downloadedCount++;
               bulkJob.downloadedSinceBreak++;
               nodeDownloadedAny = true;
+              if (bulkJob.paused) {
+                bulkJob.phase = 'paused';
+                bulkJob.statusText = bgT('Paused — checkpoint saved', 'Duraklatıldı — kaldığı yer kaydedildi');
+              }
               broadcastBulkStatus();
 
-              // İndirme esnasında Duraklat'a basıldıysa mola/gecikmeye geçmeden hemen duraklat!
-              if (!(await waitIfPausedBg(tab))) break;
+              if (!(await waitIfPausedBg(tab, runId))) break;
 
               // Periyodik insansı mola (her 40-55 yeni dosyada bir 15-28 sn nefes al)
               if (bulkJob.downloadedSinceBreak >= bulkJob.nextBreakAt) {
@@ -3547,7 +3827,7 @@ async function runBackgroundProfileLoop(initialTab, firstPageResult, sessionMeta
                 bulkJob.nextBreakAt = randomInt(40, 55);
                 const breakSec = randomInt(15, 28);
                 bulkJob.phase = 'break';
-                bulkJob.statusText = `Hesap güvenliği molası (${breakSec} sn)...`;
+                bulkJob.statusText = bgT(`Account safety break (${breakSec}s)...`, `Hesap güvenliği molası (${breakSec} sn)...`);
                 broadcastBulkStatus();
                 const okBreak = await humanDelay(breakSec * 1000, (breakSec + 2) * 1000);
                 if (!okBreak) break;
@@ -3561,7 +3841,12 @@ async function runBackgroundProfileLoop(initialTab, firstPageResult, sessionMeta
             } else {
               bulkJob.errorCount++;
               nodeFailedAny = true;
+              if (bulkJob.paused) {
+                bulkJob.phase = 'paused';
+                bulkJob.statusText = bgT('Paused — checkpoint saved', 'Duraklatıldı — kaldığı yer kaydedildi');
+              }
               broadcastBulkStatus();
+              if (!(await waitIfPausedBg(tab, runId))) break;
               const okErr = await humanDelay(1000, 1800);
               if (!okErr) break;
             }
@@ -3577,7 +3862,7 @@ async function runBackgroundProfileLoop(initialTab, firstPageResult, sessionMeta
             if (allowEarlySkipStop && bulkJob.consecutiveSkips >= BULK_MAX_CONSECUTIVE_SKIPS) {
               tabReachedHistoryLimit = true;
               reachedHistoryLimitAny = true;
-              bulkJob.stopReason = 'Geçmişte indirilenlere ulaşıldı';
+              bulkJob.stopReason = bgT('Reached previously downloaded posts', 'Geçmişte indirilenlere ulaşıldı');
               break;
             }
           }
@@ -3612,14 +3897,14 @@ async function runBackgroundProfileLoop(initialTab, firstPageResult, sessionMeta
               prematureEndRetries++;
               const waitSec = prematureEndRetries * 6;
               console.warn(`[IG Downloader] Erken sayfa sonu algılandı (${estTotal}/${bulkJob.expectedPostsCount}), ${waitSec} sn sonra aynı imleç tekrar sorgulanıyor (${prematureEndRetries}/2)...`);
-              bulkJob.statusText = `Sonraki sayfa bekleniyor (${prematureEndRetries}/2)...`;
+              bulkJob.statusText = bgT(`Waiting for next page (${prematureEndRetries}/2)...`, `Sonraki sayfa bekleniyor (${prematureEndRetries}/2)...`);
               broadcastBulkStatus();
               const okRetryEnd = await humanDelay(waitSec * 1000, (waitSec + 2) * 1000);
               if (!okRetryEnd) break;
               continue;
             }
             hadApiError = true;
-            bulkJob.stopReason = `Instagram sayfa sonunu erken kesti (~${estTotal}/${bulkJob.expectedPostsCount}); kaldığı yer kaydedildi, tekrar tıklayarak devam edebilirsiniz.`;
+            bulkJob.stopReason = bgT(`Instagram ended pagination early (~${estTotal}/${bulkJob.expectedPostsCount}); checkpoint saved, click again to resume.`, `Instagram sayfa sonunu erken kesti (~${estTotal}/${bulkJob.expectedPostsCount}); kaldığı yer kaydedildi, tekrar tıklayarak devam edebilirsiniz.`);
             break;
           }
         }
@@ -3660,7 +3945,7 @@ async function runBackgroundProfileLoop(initialTab, firstPageResult, sessionMeta
 
     if (hardStopped) {
       bulkJob.phase = 'error';
-      bulkJob.statusText = bulkJob.stopReason || 'Güvenlik nedeniyle durduruldu';
+      bulkJob.statusText = bulkJob.stopReason || bgT('Stopped for account safety', 'Güvenlik nedeniyle durduruldu');
     } else if (wasAborted) {
       // İptal edildiğinde de o ana kadarki sayfa imlecini kaydet ki isterse kaldığı yerden devam edebilsin
       const cp = getCheckpointToPersist();
@@ -3674,7 +3959,7 @@ async function runBackgroundProfileLoop(initialTab, firstPageResult, sessionMeta
         });
       }
       bulkJob.phase = 'stopped';
-      bulkJob.statusText = `İptal edildi (İndirilen: ${bulkJob.downloadedCount})`;
+      bulkJob.statusText = bgT(`Canceled (Downloaded: ${bulkJob.downloadedCount})`, `İptal edildi (İndirilen: ${bulkJob.downloadedCount})`);
     } else if (hadApiError) {
       diagMetrics.bulkErrors++;
       logDiag('error', 'bulk', 'bulk_api_error', { user: bulkJob.username, reason: bulkJob.stopReason, downloaded: bulkJob.downloadedCount });
@@ -3690,8 +3975,8 @@ async function runBackgroundProfileLoop(initialTab, firstPageResult, sessionMeta
         });
       }
       bulkJob.phase = 'error';
-      bulkJob.stopReason = bulkJob.stopReason || 'Instagram sayfa verisi geçici olarak alınamadı; kaldığı yer kaydedildi, tekrar tıklayarak devam edebilirsiniz.';
-      bulkJob.statusText = `Bağlantı/API hatası — kaldığı yer kaydedildi (İndirilen: ${bulkJob.downloadedCount})`;
+      bulkJob.stopReason = bulkJob.stopReason || bgT('Instagram page data was temporarily unavailable; checkpoint saved, click again to resume.', 'Instagram sayfa verisi geçici olarak alınamadı; kaldığı yer kaydedildi, tekrar tıklayarak devam edebilirsiniz.');
+      bulkJob.statusText = bgT(`Connection/API error — checkpoint saved (Downloaded: ${bulkJob.downloadedCount})`, `Bağlantı/API hatası — kaldığı yer kaydedildi (İndirilen: ${bulkJob.downloadedCount})`);
     } else {
       // Profil/koleksiyon tüm sekmeleriyle eksiksiz bittiyse tamamlandı olarak işaretle!
       await saveProfileCheckpoint(bulkJob.checkpointKey, {
@@ -3703,11 +3988,11 @@ async function runBackgroundProfileLoop(initialTab, firstPageResult, sessionMeta
       });
       bulkJob.phase = 'done';
       if (bulkJob.downloadedCount === 0 && bulkJob.skippedCount === 0 && bulkJob.errorCount === 0) {
-        bulkJob.statusText = 'Bu profilde indirilecek gönderi yok';
+        bulkJob.statusText = bgT('No posts to download on this profile', 'Bu profilde indirilecek gönderi yok');
       } else {
         bulkJob.statusText = reachedHistoryLimitAny
-          ? `Güncel gönderiler tamamlandı (Yeni: ${bulkJob.downloadedCount})`
-          : `Tamamlandı (İndirilen: ${bulkJob.downloadedCount}, Hata: ${bulkJob.errorCount})`;
+          ? bgT(`New posts completed (New: ${bulkJob.downloadedCount})`, `Güncel gönderiler tamamlandı (Yeni: ${bulkJob.downloadedCount})`)
+          : bgT(`Completed (Downloaded: ${bulkJob.downloadedCount}, Errors: ${bulkJob.errorCount})`, `Tamamlandı (İndirilen: ${bulkJob.downloadedCount}, Hata: ${bulkJob.errorCount})`);
       }
     }
 
@@ -3723,7 +4008,7 @@ async function runBackgroundProfileLoop(initialTab, firstPageResult, sessionMeta
       diagMetrics.bulkCompleted++;
       logDiag('info', 'bulk', 'bulk_completed', { user: bulkJob.username, downloaded: bulkJob.downloadedCount, skipped: bulkJob.skippedCount, errors: bulkJob.errorCount });
       const doneLabel = bulkJob.mode === 'saved'
-        ? (bulkJob.collectionName || 'Kaydedilenler')
+        ? (bulkJob.collectionName || bgT('Saved', 'Kaydedilenler'))
         : `@${bulkJob.username}`;
       notifyBulkJobCompleted({
         label: doneLabel,

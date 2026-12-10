@@ -25,9 +25,9 @@
                   <path fill="url(#igGradientSettings)" d="M243.7,298.1l-96.5-97.3c-8.3-10.8-.8-21.9,7.6-22.3h58.5V39.2c0-8.1,6.6-14.6,14.7-14.6h42.1c8.1,0,14.6,6.5,14.6,14.6v139.2h53.6c15.4-.6,20.7,15.1,12.4,22.7l-96.1,96.6c-3.1,3.1-7.7,3.5-10.9.3Z"/>
                 </svg>
                 IG Downloader<sup style="font-size: 10px; color: var(--brand-color); margin-left: 3px; font-weight: 800; letter-spacing: 0.5px; position: relative; top: -4px;">PRO</sup>
-                <span class="settings-subtitle">· Ayarlar</span>
+                <span class="settings-subtitle" data-i18n="settingsSubtitle">· Ayarlar</span>
             </h2>
-            <span id="settings-version-pill" class="stats-badge" style="cursor: pointer; user-select: none;" title="Sürüm bilgisi">v2.1.0</span>
+            <span id="settings-version-pill" class="stats-badge" style="cursor: pointer; user-select: none;" data-i18n-title="tipVersion" title="Version info">v2.4.0</span>
         </div>
 
         <div class="content settings-page-content">
@@ -60,17 +60,17 @@
             <div class="settings-card">
                 <div class="settings-group" id="download-location-section">
                     <div class="settings-header">
-                        <span class="settings-title">İndirme Modu &amp; Konumu</span>
+                        <span class="settings-title" data-i18n="setDownloadLocTitle">İndirme Modu &amp; Konumu</span>
                     </div>
                     <div class="segmented-control" id="download-mode-segments">
                         <div class="segment-glider" aria-hidden="true"></div>
-                        <label class="segment" title="Chrome İndirilenler/Instagram_Downloader klasörünü kullanır">
+                        <label class="segment">
                             <input type="radio" name="downloadMode" value="standard" checked>
-                            <span class="segment-label">Standart Mod</span>
+                            <span class="segment-label" data-i18n="standardModeLabel">Standart Mod</span>
                         </label>
-                        <label class="segment" title="File System Access API ile doğrudan seçtiğiniz klasöre (D:\ vb.) yazar; diğer eklentiler ve IDM ile sıfır çakışma">
+                        <label class="segment">
                             <input type="radio" name="downloadMode" value="direct_folder">
-                            <span class="segment-label">Doğrudan Klasöre Yaz</span>
+                            <span class="segment-label" data-i18n="directModeLabel">Doğrudan Klasöre Yaz</span>
                         </label>
                     </div>
 
@@ -79,12 +79,12 @@
                             <span class="lucide-icon lucide-xl" style="--icon-url: url('icons/lucide/folder.svg'); color: var(--text-muted);"></span>
                         </span>
                         <div class="info-text" style="flex: 1; min-width: 0;">
-                            <b style="font-size: 12px;">İndirilenler / Instagram_Downloader</b>
-                            <div style="font-size: 10.5px; opacity: 0.8; margin-top: 2px;">Diğer eklentilerle çakışma olursa Doğrudan Klasöre Yaz'a geçin.</div>
+                            <b style="font-size: 12px;" data-i18n="standardFolderLabel">İndirilenler / Instagram_Downloader</b>
+                            <div style="font-size: 10.5px; opacity: 0.8; margin-top: 2px;" data-i18n="setStandardHint">Diğer eklentilerle çakışma olursa Doğrudan Klasöre Yaz'a geçin.</div>
                         </div>
-                        <button id="open-downloads-btn" class="browse-icon-btn" type="button" title="İndirilenler Klasörünü Aç">
+                        <button id="open-downloads-btn" class="browse-icon-btn" type="button">
                             <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/external-link.svg')"></span>
-                            <span>Aç</span>
+                            <span data-i18n="btnOpen">Aç</span>
                         </button>
                     </div>
 
@@ -94,17 +94,17 @@
                                 <span class="lucide-icon lucide-xl icon-amber" style="--icon-url: url('icons/lucide/folder.svg')"></span>
                             </span>
                             <div class="direct-folder-info">
-                                <div class="direct-folder-name"><span class="quick-folder-prefix">Konum:</span> <b id="direct-folder-name">Seçilmedi</b></div>
-                                <div id="direct-folder-hint" class="direct-folder-hint">Önce hedef klasör seçin</div>
+                                <div class="direct-folder-name"><span class="quick-folder-prefix" data-i18n="locationPrefix">Konum:</span> <b id="direct-folder-name" data-i18n="setDirectNotSelected">Seçilmedi</b></div>
+                                <div id="direct-folder-hint" class="direct-folder-hint" data-i18n="setDirectPickHint">Önce hedef klasör seçin</div>
                             </div>
-                            <button id="pick-direct-folder-btn" class="browse-icon-btn" type="button" title="Hedef Klasör Seç / Gözat" aria-label="Gözat">
+                            <button id="pick-direct-folder-btn" class="browse-icon-btn" type="button" aria-label="Browse">
                                 <span class="lucide-icon lucide-md" style="--icon-url: url('icons/lucide/folder-open.svg')"></span>
-                                <span>Gözat</span>
+                                <span data-i18n="btnBrowse">Gözat</span>
                             </button>
                         </div>
                         <div class="perm-tip-row settings-perm-tip">
-                            <span style="display:inline-flex;align-items:center;gap:5px;"><span class="lucide-icon lucide-sm icon-amber" style="--icon-url: url('icons/lucide/lightbulb.svg')"></span><span>İlk tıkta açılan Chrome penceresinde <b>"Her ziyarette izin ver"</b> seçeneğini onaylayın.</span></span>
-                            <button id="settings-open-fs-btn" class="perm-tip-link" type="button" title="Chrome dosya düzenleme izin listesini aç">Chrome İzin Listesi <span class="lucide-icon" style="--icon-size:11px;--icon-url:url('icons/lucide/external-link.svg')"></span></button>
+                            <span style="display:inline-flex;align-items:center;gap:5px;"><span class="lucide-icon lucide-sm icon-amber" style="--icon-url: url('icons/lucide/lightbulb.svg')"></span><span data-i18n-html="setDirectPermTipHtml">İlk tıkta açılan Chrome penceresinde <b>"Her ziyarette izin ver"</b> seçeneğini onaylayın.</span></span>
+                            <button id="settings-open-fs-btn" class="perm-tip-link" type="button"><span data-i18n="setChromePermList">Chrome İzin Listesi</span> <span class="lucide-icon" style="--icon-size:11px;--icon-url:url('icons/lucide/external-link.svg')"></span></button>
                         </div>
                     </div>
                 </div>
@@ -113,29 +113,52 @@
             <div class="settings-card">
                 <div class="settings-group">
                     <div class="settings-header">
-                        <span class="settings-title">Tema Tercihi</span>
+                        <span class="settings-title" data-i18n="setLangTitle">Arayüz Dili</span>
+                    </div>
+                    <div class="segmented-control" id="language-segments">
+                        <div class="segment-glider" aria-hidden="true"></div>
+                        <label class="segment">
+                            <input type="radio" name="languageMode" value="auto" checked>
+                            <span class="segment-label" data-i18n="setLangAuto">Otomatik</span>
+                        </label>
+                        <label class="segment">
+                            <input type="radio" name="languageMode" value="en">
+                            <span class="segment-label" data-i18n="setLangEn">English</span>
+                        </label>
+                        <label class="segment">
+                            <input type="radio" name="languageMode" value="tr">
+                            <span class="segment-label" data-i18n="setLangTr">Türkçe</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="settings-card">
+                <div class="settings-group">
+                    <div class="settings-header">
+                        <span class="settings-title" data-i18n="setThemeTitle">Tema Tercihi</span>
                     </div>
                     <div class="segmented-control" id="theme-segments">
                         <div class="segment-glider" aria-hidden="true"></div>
-                        <label class="segment" title="Sistem temanıza göre otomatik aydınlık/karanlık tema kullanır">
+                        <label class="segment">
                             <input type="radio" name="themeMode" value="system" checked>
                             <span class="segment-label">
                                 <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/monitor.svg')"></span>
-                                Otomatik
+                                <span data-i18n="setThemeAuto">Otomatik</span>
                             </span>
                         </label>
-                        <label class="segment" title="Her zaman aydınlık temayı kullanır">
+                        <label class="segment">
                             <input type="radio" name="themeMode" value="light">
                             <span class="segment-label">
                                 <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/sun.svg')"></span>
-                                Aydınlık
+                                <span data-i18n="setThemeLight">Aydınlık</span>
                             </span>
                         </label>
-                        <label class="segment" title="Her zaman karanlık temayı kullanır">
+                        <label class="segment">
                             <input type="radio" name="themeMode" value="dark">
                             <span class="segment-label">
                                 <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/moon.svg')"></span>
-                                Karanlık
+                                <span data-i18n="setThemeDark">Karanlık</span>
                             </span>
                         </label>
                     </div>
@@ -145,22 +168,22 @@
             <div class="settings-card">
                 <div class="settings-group">
                     <div class="settings-header">
-                        <span class="settings-title">Toplu İndirme Hız Profili</span>
-                        <span class="stats-badge" title="Profil/Koleksiyon toplu indirmelerinde istekler arası bekleme süresi">Otomatik koruma aktif</span>
+                        <span class="settings-title" data-i18n="setSpeedTitle">Toplu İndirme Hız Profili</span>
+                        <span class="stats-badge" data-i18n="setSpeedBadge">Otomatik koruma aktif</span>
                     </div>
                     <div class="segmented-control" id="speed-profile-segments">
                         <div class="segment-glider" aria-hidden="true"></div>
-                        <label class="segment" title="Daha kısa aralıklarla indirir (küçük-orta profiller için)">
+                        <label class="segment">
                             <input type="radio" name="bulkSpeedProfile" value="fast">
-                            <span class="segment-label">Hızlı</span>
+                            <span class="segment-label" data-i18n="setSpeedFast">Hızlı</span>
                         </label>
-                        <label class="segment" title="Hız ve Instagram hesap güvenliği arasında ideal denge (önerilen)">
+                        <label class="segment">
                             <input type="radio" name="bulkSpeedProfile" value="balanced" checked>
-                            <span class="segment-label">Dengeli</span>
+                            <span class="segment-label" data-i18n="setSpeedBalanced">Dengeli</span>
                         </label>
-                        <label class="segment" title="Daha uzun aralıklarla indirir; hız sınırı (rate-limit) riskini en aza indirir">
+                        <label class="segment">
                             <input type="radio" name="bulkSpeedProfile" value="safe">
-                            <span class="segment-label">Güvenli</span>
+                            <span class="segment-label" data-i18n="setSpeedSafe">Güvenli</span>
                         </label>
                     </div>
                 </div>
@@ -169,24 +192,24 @@
             <div class="settings-card">
                 <div class="settings-group">
                     <div class="settings-header">
-                        <span class="settings-title">Yedekleme &amp; Seçenekler</span>
-                        <span id="history-stats-badge" class="stats-badge" title="Kayıtlı profil ve medya sayısı">Yükleniyor...</span>
+                        <span class="settings-title" data-i18n="setBackupTitle">Yedekleme &amp; Seçenekler</span>
+                        <span id="history-stats-badge" class="stats-badge" data-i18n="loading">Yükleniyor...</span>
                     </div>
                     <div class="toggle-list">
-                        <label class="toggle-row" title="Her 25 yeni indirmede ve toplu indirme sonunda geçmişi _ig_downloader_history.json dosyasına otomatik kaydeder">
+                        <label class="toggle-row">
                             <div class="toggle-info">
-                                <div class="toggle-title">Otomatik JSON Yedekleme</div>
-                                <div class="toggle-desc">Her 25 indirmede geçmişi klasöre otomatik kaydeder.</div>
+                                <div class="toggle-title" data-i18n="setAutoBackupTitle">Otomatik JSON Yedekleme</div>
+                                <div class="toggle-desc" data-i18n="setAutoBackupDesc">Her 25 indirmede geçmişi klasöre otomatik kaydeder.</div>
                             </div>
                             <span class="switch">
                                 <input type="checkbox" id="auto-backup-toggle" checked>
                                 <span class="slider"></span>
                             </span>
                         </label>
-                        <label class="toggle-row" title="Aktifken, önceden indirilmiş gönderilerde 'Tekrar İndir' butonu gösterilir">
+                        <label class="toggle-row">
                             <div class="toggle-info">
-                                <div class="toggle-title">Tekrar İndir Butonu</div>
-                                <div class="toggle-desc">Önceden indirilende tekrar indirme seçeneği gösterir.</div>
+                                <div class="toggle-title" data-i18n="setRedownloadTitle">Tekrar İndir Butonu</div>
+                                <div class="toggle-desc" data-i18n="setRedownloadDesc">Önceden indirilende tekrar indirme seçeneği gösterir.</div>
                             </div>
                             <span class="switch">
                                 <input type="checkbox" id="allow-redownload-toggle">
@@ -194,24 +217,34 @@
                             </span>
                         </label>
                     </div>
-                    <div class="backup-actions">
-                        <button id="export-history-btn" class="btn-secondary" type="button" title="Tüm indirme geçmişini _ig_downloader_history.json olarak dışa aktar">
-                            <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/download.svg')"></span>
-                            <span>Yedeği Kaydet</span>
-                        </button>
-                        <button id="import-history-btn" class="btn-secondary" type="button" title="Önceden kaydedilmiş _ig_downloader_history.json yedeğini geri yükle">
-                            <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/upload.svg')"></span>
-                            <span>Yedekten Yükle</span>
-                        </button>
-                        <input type="file" id="import-history-file" accept=".json,application/json" style="display: none;">
+                    <div class="action-with-hint">
+                        <div class="backup-actions">
+                            <button id="export-history-btn" class="btn-secondary" type="button" data-i18n-title="setExportTip">
+                                <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/download.svg')"></span>
+                                <span data-i18n="setExportBtn">Yedeği Kaydet</span>
+                            </button>
+                            <button id="import-history-btn" class="btn-secondary" type="button" data-i18n-title="setImportTip">
+                                <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/upload.svg')"></span>
+                                <span data-i18n="setImportBtn">Yedekten Yükle</span>
+                            </button>
+                            <input type="file" id="import-history-file" accept=".json,application/json" style="display: none;">
+                        </div>
+                        <div class="muted-note action-hint-text" data-i18n-html="setBackupButtonsDescHtml">
+                            İndirme geçmişinizi ve kaldığınız sayfa imleçlerini <code>_ig_downloader_history.json</code> olarak kaydedin veya format sonrası geri yükleyin.
+                        </div>
                     </div>
-                    <button id="scan-folder-history-btn" class="btn-secondary" type="button" style="width: 100%; margin-top: 8px;" title="Doğrudan Klasöre Yaz klasörünüzdeki mevcut dosyaları tarayıp eksik geçmiş kayıtlarını otomatik ekler (hiçbir dosya silinmez)">
-                        <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/refresh-cw.svg')"></span>
-                        <span>Klasörü Tara ve Geçmişi Eşitle</span>
-                    </button>
+                    <div class="action-with-hint">
+                        <button id="scan-folder-history-btn" class="btn-secondary" type="button" style="width: 100%;" data-i18n-title="setScanFolderTip">
+                            <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/refresh-cw.svg')"></span>
+                            <span data-i18n="setScanFolderBtn">Klasörü Tara ve Geçmişi Eşitle</span>
+                        </button>
+                        <div class="muted-note action-hint-text" data-i18n="setScanFolderDesc">
+                            Hedef klasördeki mevcut dosyaları tarayıp eksik geçmiş kayıtlarını otomatik ekler; diskteki hiçbir dosya silinmez.
+                        </div>
+                    </div>
                     <div id="scan-folder-result" class="scan-result-banner hidden">
                         <span id="scan-folder-result-text"></span>
-                        <button id="scan-backup-now-btn" class="scan-backup-link hidden" type="button">Şimdi Yedekle</button>
+                        <button id="scan-backup-now-btn" class="scan-backup-link hidden" type="button" data-i18n="setBackupNowBtn">Şimdi Yedekle</button>
                     </div>
                 </div>
             </div>
@@ -219,55 +252,42 @@
             <div class="settings-card">
                 <div class="settings-group">
                     <div class="settings-header">
-                        <span class="settings-title">Güncellemeler &amp; Destek</span>
+                        <span class="settings-title" data-i18n="setUpdatesSupportTitle">Güncellemeler &amp; Destek</span>
                         <span id="settings-update-badge" class="stats-badge">Güncel</span>
                     </div>
-                    <div id="settings-update-desc" class="muted-note" style="margin-bottom: 10px;">
+                    <div id="settings-update-desc" class="muted-note" style="margin-bottom: 10px;" data-i18n="setUpdatesSupportDesc">
                         IG Downloader Pro tamamen ücretsiz ve açık kaynaklıdır. Yeni sürümleri kontrol edebilir veya geliştirmeye destek olabilirsiniz.
                     </div>
-                    <div class="backup-actions" style="margin-bottom: 8px;">
-                        <button id="settings-check-update-btn" class="btn-secondary" type="button">
+                    <div class="support-actions-row">
+                        <button id="settings-check-update-btn" class="btn-secondary" type="button" data-i18n-title="setCheckUpdateTip" title="Güncellemeleri Kontrol Et">
                             <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/refresh-cw.svg')"></span>
-                            <span>Güncellemeleri Kontrol Et</span>
+                            <span class="btn-responsive-label" data-i18n="setCheckUpdateBtn">Güncelle</span>
                         </button>
-                        <button id="settings-github-btn" class="btn-secondary" type="button">
-                            <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/external-link.svg')"></span>
-                            <span>GitHub Deposu</span>
+                        <button id="settings-github-btn" class="btn-secondary" type="button" data-i18n-title="setGithubBtn" title="GitHub Deposu">
+                            <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/github.svg')"></span>
+                            <span class="btn-responsive-label" data-i18n="setGithubBtn">GitHub Deposu</span>
+                        </button>
+                        <button id="settings-website-btn" class="btn-secondary" type="button" data-i18n-title="setWebsiteBtn" title="Web Sitesi">
+                            <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/globe.svg')"></span>
+                            <span class="btn-responsive-label" data-i18n="setWebsiteBtn">Web Sitesi</span>
                         </button>
                     </div>
-                    <button id="settings-support-btn" class="btn-coffee" type="button" style="width: 100%;">
-                        &#9749; Buy Me a Coffee ile Destek Ol
-                    </button>
+                    <div class="settings-coffee-wrap">
+                        <a id="settings-support-link" class="coffee-link" href="#">
+                            <span class="lucide-icon lucide-sm coffee-icon" style="--icon-url: url('icons/lucide/coffee.svg')" aria-hidden="true"></span>
+                            <span class="coffee-link-text" data-i18n="setSupportLink">Geliştiricinin eklentiyi sürekli güncel tutabilmesi için bir kahve ısmarlayarak destek olabilirsiniz.</span>
+                        </a>
+                    </div>
                 </div>
             </div>
 
             <div class="settings-card">
                 <div class="action-group">
-                    <button id="clear-history-btn" class="btn-danger" type="button" title="Akıllı indirme geçmişini sıfırlar; daha önce indirilenleri baştan indirebilirsiniz">
+                    <button id="clear-history-btn" class="btn-danger" type="button">
                         <span class="lucide-icon lucide-md" style="--icon-url: url('icons/lucide/trash-2.svg')"></span>
-                        <span>Geçmişi Temizle</span>
+                        <span data-i18n="setClearHistoryBtn">Geçmişi Temizle</span>
                     </button>
-                    <div class="muted-note">Not: Uzantı, tekrar indirmenizi önlemek için indirilenleri hafızasında tutar. Yeşil tikleri sıfırlamak için geçmişi temizleyin.</div>
-                </div>
-            </div>
-
-            <div id="dev-tools-card" class="settings-card hidden">
-                <div class="settings-group">
-                    <div class="settings-header">
-                        <span class="settings-title">Geliştirici &amp; Tanılama</span>
-                        <button id="dev-mode-disable-btn" class="link-btn" type="button" title="Geliştirici modunu gizle">Gizle</button>
-                    </div>
-                    <div class="backup-actions">
-                        <button id="open-debug-console-btn" class="btn-secondary" type="button" title="Canlı loglar, sağlık metrikleri, klasör testi ve profil inceleyici konsolunu aç">
-                            <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/external-link.svg')"></span>
-                            <span>Tanılama Konsolunu Aç</span>
-                        </button>
-                        <button id="export-diag-report-btn" class="btn-secondary" type="button" title="Hassas verileri otomatik maskelenmiş tanılama raporunu JSON olarak indir">
-                            <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/file-down.svg')"></span>
-                            <span>Rapor İndir (.json)</span>
-                        </button>
-                    </div>
-                    <div class="muted-note" style="margin-top: 6px;">Rapor dışa aktarılırken çerezler, CSRF token ve imzalı URL parametreleri otomatik [MASKED] olarak gizlenir.</div>
+                    <div class="muted-note" data-i18n="setClearHistoryNote">Not: Uzantı, tekrar indirmenizi önlemek için indirilenleri hafızasında tutar. Yeşil tikleri sıfırlamak için geçmişi temizleyin.</div>
                 </div>
             </div>
 

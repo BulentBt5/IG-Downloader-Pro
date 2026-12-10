@@ -3,7 +3,9 @@
 A fast, zero-dependency Chrome Manifest V3 extension for downloading **original-resolution photos**, **MP4 videos**, **Reels**, **Stories**, **Highlights**, and **carousel posts** from Instagram — individually or in bulk across full profiles and **Saved Collections**.
 
 ![Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-38bdf8?style=flat-square)
+![Languages](https://img.shields.io/badge/Languages-English%20%7C%20T%C3%BCrk%C3%A7e-10b981?style=flat-square)
 ![License](https://img.shields.io/badge/License-GPLv3-818cf8?style=flat-square)
+[![Website](https://img.shields.io/badge/Website-bulentbt5.github.io-e1306c?style=flat-square)](https://bulentbt5.github.io/)
 [![Downloads](https://img.shields.io/github/downloads/BulentBt5/IG-Downloader-Pro/total?style=flat-square&color=f59e0b&label=Downloads)](https://github.com/BulentBt5/IG-Downloader-Pro/releases)
 
 ---
@@ -17,7 +19,21 @@ A fast, zero-dependency Chrome Manifest V3 extension for downloading **original-
 - **Direct Folder Write (Zero Extension Conflict):** Optional File System Access API mode writes directly to any chosen folder (including `D:\` or external drives) without cluttering Chrome's download history or conflicting with other downloader extensions.
 - **Smart Pause, Resume & Cancel Controls:** Floating controls and live status indicator let you pause, resume, or cancel bulk downloads at any time.
 - **Live Side Panel & Settings:** Monitor downloads and recent files in Chrome's native Side Panel, customize download modes and speed profiles, inspect diagnostics, and back up/restore your history via JSON.
+- **Automatic Language & Update Alerts:** Supports **English** and **Türkçe** (auto-detecting browser language or manually selectable in Settings) and notifies GitHub users whenever a new release is published.
 - **100% Local & Private:** Zero external servers, zero tracking, zero ads — everything runs locally in your browser. See [PRIVACY.md](PRIVACY.md).
+
+---
+
+## Screenshots
+
+### Profile Grid Hover & Live Side Panel (Dark Theme)
+![IG Downloader Pro Side Panel & Grid](docs/screenshots/01-sidepanel-grid-dark.png)
+
+### Settings & Direct Folder Write (Dark Theme)
+![IG Downloader Pro Settings Dark](docs/screenshots/02-settings-dark.png)
+
+### Settings & Multi-Language Support (Light Theme)
+![IG Downloader Pro Settings Light](docs/screenshots/03-settings-light.png)
 
 ---
 
@@ -64,9 +80,9 @@ node --check offscreen.js
 
 ---
 
-## Support the Project
+## Support & Links
 
-IG Downloader Pro is free and open-source. If it saves you time and you would like to support ongoing development:
+IG Downloader Pro is free and open-source. Explore more projects on [bulentbt5.github.io](https://bulentbt5.github.io/) or support ongoing development:
 
 <p>
   <a href="https://buymeacoffee.com/bulentbengi" target="_blank">

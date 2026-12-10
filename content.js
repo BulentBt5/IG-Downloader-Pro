@@ -2,6 +2,46 @@
 // İzole dünyada (Isolated World) çalışır.
 // inject.js manifest.json üzerinden MAIN world'de document_start anında otomatik enjekte edilir.
 
+let igUiLang = (() => {
+    try {
+        const ui = (typeof chrome !== 'undefined' && chrome.i18n && chrome.i18n.getUILanguage)
+            ? chrome.i18n.getUILanguage()
+            : (navigator.language || 'en');
+        return String(ui || 'en').toLowerCase().startsWith('tr') ? 'tr' : 'en';
+    } catch (_) {
+        return 'en';
+    }
+})();
+
+function resolveContentLang(settingVal) {
+    if (settingVal === 'en' || settingVal === 'tr') return settingVal;
+    try {
+        const ui = (typeof chrome !== 'undefined' && chrome.i18n && chrome.i18n.getUILanguage)
+            ? chrome.i18n.getUILanguage()
+            : (navigator.language || 'en');
+        return String(ui || 'en').toLowerCase().startsWith('tr') ? 'tr' : 'en';
+    } catch (_) {
+        return 'en';
+    }
+}
+
+function ct(en, tr) {
+    return igUiLang === 'tr' ? tr : en;
+}
+
+try {
+    chrome.storage.local.get(['language'], (res) => {
+        if (!chrome.runtime.lastError) {
+            igUiLang = resolveContentLang(res && res.language);
+        }
+    });
+    chrome.storage.onChanged.addListener((changes, area) => {
+        if (area === 'local' && changes.language) {
+            igUiLang = resolveContentLang(changes.language.newValue);
+        }
+    });
+} catch (_) {}
+
 const mediaCache = new Map(); // groupId (shortcode veya mediaId) -> MediaItem[]
 const mediaIdToGroup = new Map(); // canonicalMediaId -> groupId
 const storyByPkCache = new Map(); // canonicalStoryPk -> MediaItem
@@ -342,12 +382,12 @@ function createModal(message, isConfirm = false) {
         if (isConfirm) {
             const noBtn = document.createElement('button');
             noBtn.className = 'ig-dl-modal-btn ig-dl-modal-btn-cancel';
-            noBtn.textContent = 'İptal';
+            noBtn.textContent = ct('Cancel', 'İptal');
             noBtn.onclick = () => closeAndResolve(false);
 
             const yesBtn = document.createElement('button');
             yesBtn.className = 'ig-dl-modal-btn ig-dl-modal-btn-danger';
-            yesBtn.textContent = 'Evet, Temizle';
+            yesBtn.textContent = ct('Yes, Clear', 'Evet, Temizle');
             yesBtn.onclick = () => closeAndResolve(true);
 
             actions.appendChild(yesBtn);
@@ -355,7 +395,7 @@ function createModal(message, isConfirm = false) {
         } else {
             const okBtn = document.createElement('button');
             okBtn.className = 'ig-dl-modal-btn';
-            okBtn.textContent = 'Tamam';
+            okBtn.textContent = ct('OK', 'Tamam');
             okBtn.onclick = () => closeAndResolve(true);
             actions.appendChild(okBtn);
         }
@@ -427,6 +467,39 @@ let bgBulkState = {
 };
 let bulkCancelGeneration = 0;
 
+function resetBgBulkLocalState() {
+    bgBulkState.active = false;
+    bgBulkState.starting = false;
+    bgBulkState.paused = false;
+    bgBulkState.pendingPause = false;
+    bgBulkState.username = null;
+    bgBulkState.checkpointKey = null;
+}
+
+function reportDomBulkStatus(statusText = '', overrideActive = null) {
+    const isActive = overrideActive !== null ? Boolean(overrideActive) : Boolean(autoDownloadState.active);
+    const ctx = getCurrentBulkContext();
+    const targetUser = ctx.isSaved ? ctx.savedByUsername : currentProfileUsername;
+    try {
+        chrome.runtime.sendMessage({
+            action: 'REPORT_DOM_BULK_STATUS',
+            active: isActive,
+            paused: Boolean(autoDownloadState.paused),
+            mode: ctx.isSaved ? 'saved' : 'profile',
+            username: targetUser || null,
+            collectionName: ctx.isSaved ? (ctx.collectionName || 'All_Posts') : null,
+            checkpointKey: ctx.checkpointKey || (targetUser ? targetUser.toLowerCase() : null),
+            phase: autoDownloadState.paused ? 'paused' : (autoDownloadState.tab || 'posts'),
+            statusText: statusText || (autoDownloadState.paused
+                ? ct('Paused — checkpoint saved', 'Duraklatıldı — kaldığı yer kaydedildi')
+                : ct('Downloading...', 'İndiriliyor...')),
+            downloadedCount: autoDownloadState.successCount || 0,
+            skippedCount: autoDownloadState.skippedCount || 0,
+            errorCount: autoDownloadState.errorCount || 0
+        }, () => { void chrome.runtime.lastError; });
+    } catch (_) {}
+}
+
 function isBgBulkTargetingCurrentPage(statusObj = bgBulkState) {
     if (!statusObj) return false;
     const ctx = getCurrentBulkContext();
@@ -448,7 +521,7 @@ function ensureFloatingControls() {
     pauseBtn.id = 'ig-dl-pause-btn';
     pauseBtn.type = 'button';
     pauseBtn.className = 'ig-dl-float-btn ig-dl-float-pause';
-    pauseBtn.title = 'Duraklat (kaldığı yer kaydedilir)';
+    pauseBtn.title = ct('Pause (saves checkpoint)', 'Duraklat (kaldığı yer kaydedilir)');
     pauseBtn.innerHTML = `
         <svg class="icon-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>
         <svg class="icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
@@ -464,7 +537,7 @@ function ensureFloatingControls() {
     cancelBtn.id = 'ig-dl-cancel-btn';
     cancelBtn.type = 'button';
     cancelBtn.className = 'ig-dl-float-btn ig-dl-float-cancel';
-    cancelBtn.title = 'İndirmeyi iptal et';
+    cancelBtn.title = ct('Cancel download', 'İndirmeyi iptal et');
     cancelBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
     cancelBtn.addEventListener('click', (e) => {
         e.preventDefault();
@@ -487,7 +560,9 @@ function syncFloatingControls(visible, isPaused = false) {
             bar.dataset.paused = isPaused ? 'true' : 'false';
             const pauseBtn = bar.querySelector('#ig-dl-pause-btn');
             if (pauseBtn) {
-                pauseBtn.title = isPaused ? 'Kaldığı yerden devam et' : 'Duraklat (kaldığı yer kaydedilir)';
+                pauseBtn.title = isPaused
+            ? ct('Resume from checkpoint', 'Kaldığı yerden devam et')
+            : ct('Pause (saves checkpoint)', 'Duraklat (kaldığı yer kaydedilir)');
             }
         } else {
             bar.classList.remove('visible');
@@ -509,13 +584,38 @@ function clearPendingDownloadQueue() {
 }
 
 function togglePauseBulkDownload() {
+    if (autoDownloadState.active) {
+        resetBgBulkLocalState();
+        autoDownloadState.paused = !autoDownloadState.paused;
+        syncFloatingControls(true, autoDownloadState.paused);
+        const btn = document.getElementById('ig-download-all-btn');
+        if (btn) {
+            btn.dataset.state = 'active';
+            btn.dataset.paused = autoDownloadState.paused ? 'true' : 'false';
+            btn.title = autoDownloadState.paused
+                ? ct('Paused (Click to cancel)', 'Duraklatıldı (İptal etmek için tıkla)')
+                : ct('Click to cancel', 'İptal etmek için tıkla');
+        }
+        if (autoDownloadState.paused) {
+            const pausedText = ct('Paused — checkpoint saved', 'Duraklatıldı — kaldığı yer kaydedildi');
+            updateStatusLabel(getStatusString(pausedText), 'paused');
+            reportDomBulkStatus(pausedText, true);
+            try { chrome.runtime.sendMessage({ action: 'TRIGGER_AUTO_BACKUP' }, () => { void chrome.runtime.lastError; }); } catch (_) {}
+        } else {
+            const resumingText = ct('Resuming...', 'Devam ediliyor...');
+            updateStatusLabel(getStatusString(resumingText), 'loading');
+            reportDomBulkStatus(resumingText, true);
+        }
+        return;
+    }
+
     if (bgBulkState.starting && !bgBulkState.active) {
         bgBulkState.pendingPause = !bgBulkState.pendingPause;
         syncFloatingControls(true, bgBulkState.pendingPause);
         const btn = document.getElementById('ig-download-all-btn');
         if (btn) btn.dataset.paused = bgBulkState.pendingPause ? 'true' : 'false';
         updateStatusLabel(
-            bgBulkState.pendingPause ? 'Duraklatılıyor...' : 'Arka plan indirmesi başlatılıyor...',
+            bgBulkState.pendingPause ? ct('Pausing...', 'Duraklatılıyor...') : ct('Starting background download...', 'Arka plan indirmesi başlatılıyor...'),
             bgBulkState.pendingPause ? 'paused' : 'loading'
         );
         return;
@@ -523,13 +623,12 @@ function togglePauseBulkDownload() {
 
     if (bgBulkState.active) {
         const nextPaused = !bgBulkState.paused;
-        // Kullanıcıya anında görsel geri bildirim ver (IPC yanıtını beklemeden)
         bgBulkState.paused = nextPaused;
         syncFloatingControls(true, nextPaused);
         const btn = document.getElementById('ig-download-all-btn');
         if (btn) btn.dataset.paused = nextPaused ? 'true' : 'false';
         updateStatusLabel(
-            nextPaused ? 'Duraklatıldı — kaldığı yer kaydedildi' : 'Devam ediliyor...',
+            nextPaused ? ct('Paused — checkpoint saved', 'Duraklatıldı — kaldığı yer kaydedildi') : ct('Resuming...', 'Devam ediliyor...'),
             nextPaused ? 'paused' : 'loading'
         );
 
@@ -539,20 +638,6 @@ function togglePauseBulkDownload() {
                 applyBackgroundBulkStatus(res.status);
             }
         });
-        return;
-    }
-
-    if (autoDownloadState.active) {
-        autoDownloadState.paused = !autoDownloadState.paused;
-        syncFloatingControls(true, autoDownloadState.paused);
-        const btn = document.getElementById('ig-download-all-btn');
-        if (btn) btn.dataset.paused = autoDownloadState.paused ? 'true' : 'false';
-        if (autoDownloadState.paused) {
-            updateStatusLabel(getStatusString('Duraklatıldı — kaldığı yer kaydedildi'), 'paused');
-            try { chrome.runtime.sendMessage({ action: 'TRIGGER_AUTO_BACKUP' }, () => { void chrome.runtime.lastError; }); } catch (_) {}
-        } else {
-            updateStatusLabel(getStatusString('Devam ediliyor...'), 'loading');
-        }
     }
 }
 
@@ -561,16 +646,12 @@ function cancelAllBulkDownloads() {
     const wasBgActive = bgBulkState.active || bgBulkState.starting;
     const wasDomActive = autoDownloadState.active;
 
-    bgBulkState.starting = false;
-    bgBulkState.active = false;
-    bgBulkState.paused = false;
-    bgBulkState.pendingPause = false;
-    bgBulkState.checkpointKey = null;
+    resetBgBulkLocalState();
 
     // 1. Kuyrukta bekleyen tüm tekil/DOM dosyalarını anında temizle
     clearPendingDownloadQueue();
 
-    // 2. Arka plan motorunu anında iptal et
+    // 2. Arka plan motorunu ve DOM yansımasını anında iptal et
     try {
         chrome.runtime.sendMessage({ action: 'STOP_PROFILE_BULK_DOWNLOAD' }, () => { void chrome.runtime.lastError; });
     } catch (_) {}
@@ -582,10 +663,11 @@ function cancelAllBulkDownloads() {
         const btn = document.getElementById('ig-download-all-btn');
         if (btn) {
             btn.dataset.state = 'idle';
-            btn.title = 'Tümünü İndir';
+            btn.dataset.paused = 'false';
+            btn.title = ct('Download All', 'Tümünü İndir');
             btn.classList.remove('sticky-mode');
         }
-        updateStatusLabel('İndirme iptal edildi', 'normal');
+        updateStatusLabel(ct('Download canceled', 'İndirme iptal edildi'), 'normal');
     }
 
     syncFloatingControls(false, false);
@@ -625,6 +707,15 @@ function getCurrentBulkContext() {
 
 function applyBackgroundBulkStatus(status) {
     if (!status) return;
+    // DOM modunun kendi Yan Panel yansıması (source === 'dom') arka plan durumu (bgBulkState) olarak işlenmemeli!
+    if (status.source === 'dom') {
+        return;
+    }
+    if (autoDownloadState.active && !status.active) {
+        resetBgBulkLocalState();
+        return;
+    }
+
     bgBulkState.active = Boolean(status.active);
     bgBulkState.paused = Boolean(status.paused);
     if (!status.active) bgBulkState.starting = false;
@@ -637,20 +728,24 @@ function applyBackgroundBulkStatus(status) {
 
     if (status.active) {
         if (isSameTarget) {
-            const countStr = `(İndirilen: ${status.downloadedCount}, Atlanan: ${status.skippedCount}${status.errorCount > 0 ? ', Hata: ' + status.errorCount : ''})`;
+            const countStr = ct(
+                `(Downloaded: ${status.downloadedCount}, Skipped: ${status.skippedCount}${status.errorCount > 0 ? ', Errors: ' + status.errorCount : ''})`,
+                `(İndirilen: ${status.downloadedCount}, Atlanan: ${status.skippedCount}${status.errorCount > 0 ? ', Hata: ' + status.errorCount : ''})`
+            );
             if (btn) {
                 btn.dataset.state = 'active';
                 btn.dataset.paused = status.paused ? 'true' : 'false';
-                btn.title = status.paused ? 'Duraklatıldı (İptal etmek için tıkla)' : 'Arka plan indirmesini iptal etmek için tıkla';
+                btn.title = status.paused
+                    ? ct('Paused (Click to cancel)', 'Duraklatıldı (İptal etmek için tıkla)')
+                    : ct('Click to cancel background download', 'Arka plan indirmesini iptal etmek için tıkla');
                 btn.classList.remove('sticky-mode');
             }
             syncFloatingControls(true, Boolean(status.paused));
             updateStatusLabel(
-                `${status.statusText || 'Arka planda indiriliyor...'} ${countStr}`,
+                `${status.statusText || ct('Downloading in background...', 'Arka planda indiriliyor...')} ${countStr}`,
                 status.paused ? 'paused' : 'loading'
             );
         } else {
-            // Başka bir sekmede/profilde toplu indirme çalışırken bu sekmenin arayüzünü kirletme
             if (!autoDownloadState.active && !bgBulkState.starting) {
                 syncFloatingControls(false, false);
                 if (btn && btn.dataset.state === 'active') {
@@ -660,7 +755,7 @@ function applyBackgroundBulkStatus(status) {
                 if (btn && ctx.checkpointKey && Array.isArray(status.queue)) {
                     const qIdx = status.queue.findIndex((q) => q && q.checkpointKey === ctx.checkpointKey);
                     if (qIdx !== -1) {
-                        btn.title = `İndirme kuyruğunda (Sıra #${qIdx + 1})`;
+                        btn.title = ct(`In download queue (Position #${qIdx + 1})`, `İndirme kuyruğunda (Sıra #${qIdx + 1})`);
                     }
                 }
             }
@@ -676,24 +771,24 @@ function applyBackgroundBulkStatus(status) {
                 setTimeout(() => {
                     if (btn && !isBgBulkTargetingCurrentPage() && !autoDownloadState.active) {
                         btn.dataset.state = 'idle';
-                        btn.title = 'Yeni gönderileri kontrol et ve indir';
+                        btn.title = ct('Check and download new posts', 'Yeni gönderileri kontrol et ve indir');
                         btn.classList.remove('sticky-mode');
                     }
                 }, 4000);
             } else {
                 btn.dataset.state = 'idle';
-                btn.title = 'Tümünü İndir';
+                btn.title = ct('Download All', 'Tümünü İndir');
                 btn.classList.remove('sticky-mode');
             }
         }
         if (isSameTarget) {
-            updateStatusLabel(status.statusText || 'Tamamlandı', 'normal');
+            updateStatusLabel(status.statusText || ct('Completed', 'Tamamlandı'), 'normal');
             if (status.phase === 'error' && status.stopReason) {
-                const isSecurityStop = /güvenlik|hız sınırı|oturum/i.test(status.stopReason);
+                const isSecurityStop = /güvenlik|hız sınırı|oturum|security|rate-limit|rate limit|session/i.test(status.stopReason);
                 showCustomAlert(
                     isSecurityStop
-                        ? `Hesap güvenliği koruması devreye girdi:\n${status.stopReason}`
-                        : `Toplu indirme geçici olarak durdu:\n${status.stopReason}`
+                        ? ct(`Account safety protection triggered:\n${status.stopReason}`, `Hesap güvenliği koruması devreye girdi:\n${status.stopReason}`)
+                        : ct(`Bulk download paused temporarily:\n${status.stopReason}`, `Toplu indirme geçici olarak durdu:\n${status.stopReason}`)
                 );
             }
             if (status.phase === 'done' && sessionStorage.getItem('ig_dl_return_to_collections') === 'true') {
@@ -701,15 +796,80 @@ function applyBackgroundBulkStatus(status) {
                 setTimeout(() => { window.history.back(); }, 2800);
             }
         }
+    } else if (!autoDownloadState.active && !bgBulkState.starting) {
+        syncFloatingControls(false, false);
+        if (btn && btn.dataset.state === 'active') {
+            btn.dataset.state = 'idle';
+            btn.dataset.paused = 'false';
+            btn.title = ct('Download All', 'Tümünü İndir');
+            btn.classList.remove('sticky-mode');
+        }
     }
 }
 
 if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
-    chrome.runtime.onMessage.addListener((msg) => {
-        if (msg && msg.action === 'BULK_STATUS_UPDATE' && msg.status) {
+    chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+        if (!msg) return;
+        if (msg.action === 'BULK_STATUS_UPDATE' && msg.status) {
             applyBackgroundBulkStatus(msg.status);
-        } else if (msg && msg.action === 'FOLDER_PERMISSION_ISSUE') {
+            return false;
+        }
+        if (msg.action === 'FOLDER_PERMISSION_ISSUE') {
             showFolderIssueToast(msg.status);
+            return false;
+        }
+        if (msg.action === 'DOM_BULK_CONTROL') {
+            if (msg.command === 'pause') {
+                if (autoDownloadState.active && !autoDownloadState.paused) {
+                    togglePauseBulkDownload();
+                }
+            } else if (msg.command === 'resume') {
+                if (autoDownloadState.active && autoDownloadState.paused) {
+                    togglePauseBulkDownload();
+                }
+            } else if (msg.command === 'stop') {
+                if (autoDownloadState.active || bgBulkState.active || bgBulkState.starting) {
+                    cancelAllBulkDownloads();
+                }
+            }
+            sendResponse({ ok: true });
+            return false;
+        }
+        if (msg.action === 'IG_TAB_FETCH_JSON') {
+            if (typeof msg.url !== 'string' || !msg.url.startsWith('https://www.instagram.com/')) {
+                sendResponse({ proxied: false });
+                return false;
+            }
+            const timeoutMs = Math.max(3000, Number(msg.timeoutMs) || 35000);
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), timeoutMs);
+            const fetchOpts = {
+                method: msg.method || 'GET',
+                credentials: 'include',
+                headers: msg.headers || {},
+                signal: controller.signal
+            };
+            if (msg.body != null && fetchOpts.method !== 'GET' && fetchOpts.method !== 'HEAD') {
+                fetchOpts.body = msg.body;
+            }
+            fetch(msg.url, fetchOpts)
+                .then(async (res) => {
+                    const text = await res.text();
+                    sendResponse({ proxied: true, status: res.status, text });
+                })
+                .catch((err) => {
+                    const isTimeout = err && err.name === 'AbortError';
+                    sendResponse({
+                        proxied: true,
+                        status: 0,
+                        text: '',
+                        error: isTimeout ? 'NETWORK_TIMEOUT' : (err && err.message ? err.message : 'NETWORK_FAILED')
+                    });
+                })
+                .finally(() => {
+                    clearTimeout(timer);
+                });
+            return true;
         }
     });
 }
@@ -728,10 +888,10 @@ function startBackgroundBulkDownload(btn) {
     bgBulkState.pendingPause = false;
 
     btn.dataset.state = 'active';
-    btn.title = 'İptal etmek için tıkla';
+    btn.title = ct('Click to cancel', 'İptal etmek için tıkla');
     btn.classList.remove('sticky-mode');
     syncFloatingControls(true, false);
-    updateStatusLabel('Arka plan indirmesi başlatılıyor...', 'loading');
+    updateStatusLabel(ct('Starting background download...', 'Arka plan indirmesi başlatılıyor...'), 'loading');
 
     const startTab = window.location.pathname.includes('/reels/') ? 'reels' : 'posts';
     const payload = {
@@ -753,13 +913,16 @@ function startBackgroundBulkDownload(btn) {
         bgBulkState.starting = false;
         // Kullanıcı başlatma aşamasında İptal'e bastıysa yanıtı yoksay ve background'ı durdur
         if (myGen !== bulkCancelGeneration) {
+            resetBgBulkLocalState();
             if (res && res.started) {
                 chrome.runtime.sendMessage({ action: 'STOP_PROFILE_BULK_DOWNLOAD' }, () => { void chrome.runtime.lastError; });
             }
             return;
         }
         if (chrome.runtime.lastError || !res) {
-            startAutoDownload();
+            const keepPaused = bgBulkState.pendingPause;
+            resetBgBulkLocalState();
+            startAutoDownload(keepPaused);
             return;
         }
         if (res.started) {
@@ -779,51 +942,70 @@ function startBackgroundBulkDownload(btn) {
             return;
         }
         if (res.queued || res.alreadyQueued) {
+            bgBulkState.pendingPause = false;
             if (res.status) applyBackgroundBulkStatus(res.status);
             const activeLabel = res.status && res.status.mode === 'saved'
-                ? `"${res.status.collectionName}" koleksiyonu`
-                : `@${(res.status && res.status.username) || 'profil'}`;
-            const targetLabel = ctx.isSaved ? `"${ctx.collectionName || 'Kaydedilenler'}"` : `@${targetUser}`;
+                ? ct(`collection "${res.status.collectionName}"`, `"${res.status.collectionName}" koleksiyonu`)
+                : `@${(res.status && res.status.username) || ct('profile', 'profil')}`;
+            const targetLabel = ctx.isSaved
+                ? `"${ctx.collectionName || ct('Saved', 'Kaydedilenler')}"`
+                : `@${targetUser}`;
             const msg = res.alreadyQueued
-                ? `${targetLabel} zaten indirme kuyruğunda (Sıra #${res.queuePosition}). ${activeLabel} bitince otomatik başlayacak.`
-                : `${targetLabel} indirme kuyruğuna eklendi (Sıra #${res.queuePosition}). ${activeLabel} tamamlanınca otomatik başlayacak.`;
+                ? ct(
+                    `${targetLabel} is already in the download queue (Position #${res.queuePosition}). It will start automatically after ${activeLabel} finishes.`,
+                    `${targetLabel} zaten indirme kuyruğunda (Sıra #${res.queuePosition}). ${activeLabel} bitince otomatik başlayacak.`
+                )
+                : ct(
+                    `${targetLabel} added to download queue (Position #${res.queuePosition}). It will start automatically when ${activeLabel} completes.`,
+                    `${targetLabel} indirme kuyruğuna eklendi (Sıra #${res.queuePosition}). ${activeLabel} tamamlanınca otomatik başlayacak.`
+                );
             btn.dataset.state = 'idle';
             btn.dataset.paused = 'false';
-            btn.title = `İndirme kuyruğunda (Sıra #${res.queuePosition})`;
+            btn.title = ct(`In download queue (Position #${res.queuePosition})`, `İndirme kuyruğunda (Sıra #${res.queuePosition})`);
             syncFloatingControls(false, false);
             updateStatusLabel('');
             showCustomAlert(msg);
             return;
         }
         if (res.alreadyRunning && res.status) {
+            bgBulkState.pendingPause = false;
             applyBackgroundBulkStatus(res.status);
             const activeLabel = res.status.mode === 'saved'
-                ? `"${res.status.collectionName}" koleksiyonu`
-                : `@${res.status.username} profili`;
-            showCustomAlert(`${activeLabel} şu an arka planda indiriliyor. Önce mevcut indirmeyi durdurabilir veya bitmesini bekleyebilirsiniz.`);
+                ? ct(`Collection "${res.status.collectionName}"`, `"${res.status.collectionName}" koleksiyonu`)
+                : ct(`Profile @${res.status.username}`, `@${res.status.username} profili`);
+            showCustomAlert(ct(
+                `${activeLabel} is currently downloading in the background. Stop the current download first or wait for it to finish.`,
+                `${activeLabel} şu an arka planda indiriliyor. Önce mevcut indirmeyi durdurabilir veya bitmesini bekleyebilirsiniz.`
+            ));
             if (res.status.checkpointKey !== ctx.checkpointKey) {
                 btn.dataset.state = 'idle';
-                btn.title = 'Tümünü İndir';
+                btn.title = ct('Download All', 'Tümünü İndir');
             }
             return;
         }
         if (res.hardStop) {
+            resetBgBulkLocalState();
             btn.dataset.state = 'idle';
-            btn.title = 'Tümünü İndir';
+            btn.title = ct('Download All', 'Tümünü İndir');
             syncFloatingControls(false, false);
             updateStatusLabel('');
-            showCustomAlert(`Hesap güvenliği koruması:\n${res.error || 'Instagram güvenlik uyarısı algılandı.'}`);
+            showCustomAlert(ct(
+                `Account safety protection:\n${res.error || 'Instagram security warning detected.'}`,
+                `Hesap güvenliği koruması:\n${res.error || 'Instagram güvenlik uyarısı algılandı.'}`
+            ));
             return;
         }
         if (res.fallbackToDom) {
-            // API yanıt vermezse eski DOM kaydırma moduna sorunsuz geç
-            startAutoDownload();
+            const keepPaused = bgBulkState.pendingPause;
+            resetBgBulkLocalState();
+            startAutoDownload(keepPaused);
             return;
         }
+        resetBgBulkLocalState();
         btn.dataset.state = 'idle';
-        btn.title = 'Tümünü İndir';
+        btn.title = ct('Download All', 'Tümünü İndir');
         syncFloatingControls(false, false);
-        updateStatusLabel(res.error || 'Başlatılamadı', 'normal');
+        updateStatusLabel(res.error || ct('Could not start', 'Başlatılamadı'), 'normal');
     });
 }
 
@@ -839,17 +1021,20 @@ const MAX_SKIPS = 12;
 
 function checkExtensionAlive() {
     if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.id || !chrome.storage) {
-        showCustomAlert("IG Downloader Pro güncellendi!\nEklentinin çalışmaya devam edebilmesi için lütfen sayfayı yenileyin (F5).");
+        showCustomAlert(ct(
+            'IG Downloader Pro was updated!\nPlease refresh the page (F5) for the extension to continue working.',
+            'IG Downloader Pro güncellendi!\nEklentinin çalışmaya devam edebilmesi için lütfen sayfayı yenileyin (F5).'
+        ));
         return false;
     }
     return true;
 }
 
 const ICONS = {
-    download: `<svg aria-label="İndir" class="ig-dl-icon-svg" fill="none" height="24" viewBox="0 0 24 24" width="24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v14M5 9l7 7 7-7M3 21h18"/></svg>`,
-    spinner: `<svg aria-label="Yükleniyor" class="ig-dl-native-spinner" viewBox="0 0 100 100" width="24" height="24"><g transform="translate(50 50)"><g transform="rotate(0)"><rect x="-4" y="-42" width="8" height="24" rx="4" ry="4" fill="currentColor" opacity="0.08"/></g><g transform="rotate(30)"><rect x="-4" y="-42" width="8" height="24" rx="4" ry="4" fill="currentColor" opacity="0.16"/></g><g transform="rotate(60)"><rect x="-4" y="-42" width="8" height="24" rx="4" ry="4" fill="currentColor" opacity="0.25"/></g><g transform="rotate(90)"><rect x="-4" y="-42" width="8" height="24" rx="4" ry="4" fill="currentColor" opacity="0.33"/></g><g transform="rotate(120)"><rect x="-4" y="-42" width="8" height="24" rx="4" ry="4" fill="currentColor" opacity="0.41"/></g><g transform="rotate(150)"><rect x="-4" y="-42" width="8" height="24" rx="4" ry="4" fill="currentColor" opacity="0.5"/></g><g transform="rotate(180)"><rect x="-4" y="-42" width="8" height="24" rx="4" ry="4" fill="currentColor" opacity="0.58"/></g><g transform="rotate(210)"><rect x="-4" y="-42" width="8" height="24" rx="4" ry="4" fill="currentColor" opacity="0.66"/></g><g transform="rotate(240)"><rect x="-4" y="-42" width="8" height="24" rx="4" ry="4" fill="currentColor" opacity="0.75"/></g><g transform="rotate(270)"><rect x="-4" y="-42" width="8" height="24" rx="4" ry="4" fill="currentColor" opacity="0.83"/></g><g transform="rotate(300)"><rect x="-4" y="-42" width="8" height="24" rx="4" ry="4" fill="currentColor" opacity="0.91"/></g><g transform="rotate(330)"><rect x="-4" y="-42" width="8" height="24" rx="4" ry="4" fill="currentColor" opacity="1"/></g></g></svg>`,
-    success: `<svg aria-label="Başarılı" class="ig-dl-success-svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>`,
-    error: `<svg aria-label="Hata" class="ig-dl-error-svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#ed4956" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>`
+    download: `<svg aria-label="Download" class="ig-dl-icon-svg" fill="none" height="24" viewBox="0 0 24 24" width="24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v14M5 9l7 7 7-7M3 21h18"/></svg>`,
+    spinner: `<svg aria-label="Loading" class="ig-dl-native-spinner" viewBox="0 0 100 100" width="24" height="24"><g transform="translate(50 50)"><g transform="rotate(0)"><rect x="-4" y="-42" width="8" height="24" rx="4" ry="4" fill="currentColor" opacity="0.08"/></g><g transform="rotate(30)"><rect x="-4" y="-42" width="8" height="24" rx="4" ry="4" fill="currentColor" opacity="0.16"/></g><g transform="rotate(60)"><rect x="-4" y="-42" width="8" height="24" rx="4" ry="4" fill="currentColor" opacity="0.25"/></g><g transform="rotate(90)"><rect x="-4" y="-42" width="8" height="24" rx="4" ry="4" fill="currentColor" opacity="0.33"/></g><g transform="rotate(120)"><rect x="-4" y="-42" width="8" height="24" rx="4" ry="4" fill="currentColor" opacity="0.41"/></g><g transform="rotate(150)"><rect x="-4" y="-42" width="8" height="24" rx="4" ry="4" fill="currentColor" opacity="0.5"/></g><g transform="rotate(180)"><rect x="-4" y="-42" width="8" height="24" rx="4" ry="4" fill="currentColor" opacity="0.58"/></g><g transform="rotate(210)"><rect x="-4" y="-42" width="8" height="24" rx="4" ry="4" fill="currentColor" opacity="0.66"/></g><g transform="rotate(240)"><rect x="-4" y="-42" width="8" height="24" rx="4" ry="4" fill="currentColor" opacity="0.75"/></g><g transform="rotate(270)"><rect x="-4" y="-42" width="8" height="24" rx="4" ry="4" fill="currentColor" opacity="0.83"/></g><g transform="rotate(300)"><rect x="-4" y="-42" width="8" height="24" rx="4" ry="4" fill="currentColor" opacity="0.91"/></g><g transform="rotate(330)"><rect x="-4" y="-42" width="8" height="24" rx="4" ry="4" fill="currentColor" opacity="1"/></g></g></svg>`,
+    success: `<svg aria-label="Success" class="ig-dl-success-svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>`,
+    error: `<svg aria-label="Error" class="ig-dl-error-svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#ed4956" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>`
 };
 
 function getPostUsername(postContainer, fallbackItemUsername = null) {
@@ -1670,7 +1855,7 @@ function injectCollectionOverviewButton(linkElement) {
 
     const btn = document.createElement('button');
     btn.className = 'ig-dl-btn ig-dl-collection-btn';
-    btn.title = 'Tüm Koleksiyonu İndir';
+    btn.title = ct('Download Full Collection', 'Tüm Koleksiyonu İndir');
     btn.style.cssText = 'position: absolute; top: 10px; right: 10px; z-index: 10; padding: 6px; background: rgba(0,0,0,0.6); color: white; border: none; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px); box-shadow: 0 2px 4px rgba(0,0,0,0.3);';
     btn.innerHTML = ICONS.download;
 
@@ -1704,7 +1889,7 @@ function injectProfileButton(headerContainer, headingEl) {
         const btn = document.createElement('button');
         btn.id = 'ig-download-all-btn';
         btn.className = 'ig-dl-download-all-icon';
-        btn.title = 'Tümünü İndir';
+        btn.title = ct('Download All', 'Tümünü İndir');
         btn.dataset.state = 'idle';
         btn.dataset.ownerKey = expectedOwnerKey;
 
@@ -1741,30 +1926,40 @@ function injectProfileButton(headerContainer, headingEl) {
             } else {
                 startAutoDownload();
                 btn.dataset.state = 'active';
-                btn.title = 'İptal etmek için tıkla';
+                btn.title = ct('Click to cancel', 'İptal etmek için tıkla');
             }
         });
 
-        // Bu profil veya koleksiyonda arka planda devam eden bir indirme ya da kayıtlı devam imleci varsa senkronize et
-        try {
-            const ctx = getCurrentBulkContext();
-            chrome.runtime.sendMessage({ action: 'GET_BULK_STATUS', username: currentProfileUsername, checkpointKey: ctx.checkpointKey }, (status) => {
-                if (chrome.runtime.lastError || !status) return;
-                if (status.active) {
-                    applyBackgroundBulkStatus(status);
-                } else if (status.checkpoint && !status.checkpoint.completed && status.checkpoint.cursor) {
-                    const nextPage = (Number(status.checkpoint.pagesDone) || 1) + 1;
-                    btn.title = `Kaldığı yerden devam et (${nextPage}. sayfadan)`;
-                } else if (status.checkpoint && status.checkpoint.completed) {
-                    btn.title = ctx.isSaved ? 'Yeni kayıtlı gönderileri kontrol et ve indir' : 'Yeni gönderileri kontrol et ve indir';
-                }
-            });
-        } catch (_) {}
+        // Bu profil veya koleksiyonda aktif DOM/arka plan indirmesi ya da kayıtlı devam imleci varsa senkronize et
+        if (autoDownloadState.active) {
+            btn.dataset.state = 'active';
+            btn.dataset.paused = autoDownloadState.paused ? 'true' : 'false';
+            btn.title = autoDownloadState.paused
+                ? ct('Paused (Click to cancel)', 'Duraklatıldı (İptal etmek için tıkla)')
+                : ct('Click to cancel', 'İptal etmek için tıkla');
+        } else {
+            try {
+                const ctx = getCurrentBulkContext();
+                chrome.runtime.sendMessage({ action: 'GET_BULK_STATUS', username: currentProfileUsername, checkpointKey: ctx.checkpointKey }, (status) => {
+                    if (chrome.runtime.lastError || !status) return;
+                    if (status.active && status.source !== 'dom') {
+                        applyBackgroundBulkStatus(status);
+                    } else if (status.checkpoint && !status.checkpoint.completed && status.checkpoint.cursor) {
+                        const nextPage = (Number(status.checkpoint.pagesDone) || 1) + 1;
+                        btn.title = ct(`Resume from page ${nextPage}`, `Kaldığı yerden devam et (${nextPage}. sayfadan)`);
+                    } else if (status.checkpoint && status.checkpoint.completed) {
+                        btn.title = ctx.isSaved
+                            ? ct('Check and download new saved posts', 'Yeni kayıtlı gönderileri kontrol et ve indir')
+                            : ct('Check and download new posts', 'Yeni gönderileri kontrol et ve indir');
+                    }
+                });
+            } catch (_) {}
+        }
 
         const clearBtn = document.createElement('button');
         clearBtn.id = 'ig-clear-history-btn';
         clearBtn.className = 'ig-dl-download-all-icon';
-        clearBtn.title = 'İndirme Geçmişini Sıfırla (Bu profil için)';
+        clearBtn.title = ct('Reset Download History (for this profile)', 'İndirme Geçmişini Sıfırla (Bu profil için)');
         clearBtn.innerHTML = `
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="3 6 5 6 21 6"></polyline>
@@ -1780,7 +1975,10 @@ function injectProfileButton(headerContainer, headingEl) {
 
             if (!checkExtensionAlive()) return;
             const targetUser = currentProfileUsername || 'instagram_user';
-            const isConfirmed = await showCustomConfirm(`${targetUser} profilinin indirme geçmişini temizlemek istediğinize emin misiniz?`);
+            const isConfirmed = await showCustomConfirm(ct(
+                `Are you sure you want to clear download history for ${targetUser}?`,
+                `${targetUser} profilinin indirme geçmişini temizlemek istediğinize emin misiniz?`
+            ));
             if (isConfirmed) {
                 // Yalnızca BU profil için aktif bir toplu indirme varsa iptal et (başka sekmedeki farklı profili durdurma!)
                 if (autoDownloadState.active || (bgBulkState.active && isBgBulkTargetingCurrentPage())) {
@@ -1795,10 +1993,13 @@ function injectProfileButton(headerContainer, headingEl) {
                     if (allBtn) {
                         allBtn.dataset.state = 'idle';
                         allBtn.dataset.paused = 'false';
-                        allBtn.title = 'Tümünü İndir';
+                        allBtn.title = ct('Download All', 'Tümünü İndir');
                         allBtn.classList.remove('sticky-mode');
                     }
-                    showCustomAlert("Geçmiş başarıyla sıfırlandı! Artık bu profili en baştan indirmek için tekrar Tümünü İndir diyebilirsiniz.");
+                    showCustomAlert(ct(
+                        'History cleared successfully! You can click Download All again to download this profile from scratch.',
+                        'Geçmiş başarıyla sıfırlandı! Artık bu profili en baştan indirmek için tekrar Tümünü İndir diyebilirsiniz.'
+                    ));
                 });
             }
         });
@@ -2150,7 +2351,7 @@ async function executeStoryDownload(resetBtn) {
         return;
     }
 
-    showCustomAlert("Hikaye medyasına erişilemedi. Lütfen hikayenin yüklenmesini bekleyip tekrar deneyin.");
+    showCustomAlert(ct('Could not access Story media. Please wait for the story to load and try again.', 'Hikaye medyasına erişilemedi. Lütfen hikayenin yüklenmesini bekleyip tekrar deneyin.'));
     resetBtn(false);
 }
 
@@ -2183,7 +2384,7 @@ function injectFeedButton(flexContainer, shareNodeChild, postContainer) {
 
     const btn = document.createElement('button');
     btn.className = 'ig-dl-btn ig-dl-icon-btn';
-    btn.title = 'İndir';
+    btn.title = ct('Download', 'İndir');
     btn.dataset.dlState = 'idle';
     btn.innerHTML = ICONS.download;
     if (getStoryPageContext().isStoryPage) {
@@ -2396,7 +2597,7 @@ function injectGridButton(linkNode) {
 
     const btn = document.createElement('button');
     btn.className = 'ig-dl-btn ig-dl-grid-btn';
-    btn.title = 'İndir';
+    btn.title = ct('Download', 'İndir');
     btn.dataset.dlState = 'idle';
     btn.innerHTML = ICONS.download;
 
@@ -2411,7 +2612,7 @@ function injectGridButton(linkNode) {
 
         if (!shortcode) {
             if (!autoDownloadState.active) {
-                showCustomAlert('Gönderi kodu bulunamadı.');
+                showCustomAlert(ct('Post code not found.', 'Gönderi kodu bulunamadı.'));
             }
             return;
         }
@@ -2434,6 +2635,7 @@ function injectGridButton(linkNode) {
 
         const fallbackUsername = currentProfileUsername || 'instagram_user';
         const startedDuringAuto = autoDownloadState.active;
+        const startedAutoRunId = autoDownloadState.runId;
         const clickGen = bulkCancelGeneration;
 
         let items = getCachedItemsForShortcode(shortcode);
@@ -2444,7 +2646,7 @@ function injectGridButton(linkNode) {
 
         if (needsRefresh) {
             const freshItems = await fetchPostMedia(shortcode, isReelLink ? 'reel' : 'p');
-            if (startedDuringAuto && (clickGen !== bulkCancelGeneration || !autoDownloadState.active)) {
+            if (startedDuringAuto && (clickGen !== bulkCancelGeneration || !autoDownloadState.active || autoDownloadState.runId !== startedAutoRunId)) {
                 btn.dataset.dlState = 'idle';
                 btn.innerHTML = ICONS.download;
                 btn.style.pointerEvents = 'auto';
@@ -2453,6 +2655,13 @@ function injectGridButton(linkNode) {
             if (freshItems && freshItems.length > 0) {
                 items = freshItems;
             }
+        }
+
+        if (startedDuringAuto && !(await waitWhileDomPaused(startedAutoRunId))) {
+            btn.dataset.dlState = 'idle';
+            btn.innerHTML = ICONS.download;
+            btn.style.pointerEvents = 'auto';
+            return;
         }
 
         if (items && items.length > 0) {
@@ -2479,7 +2688,10 @@ function injectGridButton(linkNode) {
 
         console.error(`[IG Downloader] Grid gönderisi çekilemedi: ${shortcode}`);
         if (!autoDownloadState.active) {
-            showCustomAlert("İndirme başarısız. Lütfen gönderiye tıklayarak açın ve oradaki indir butonunu kullanın.");
+            showCustomAlert(ct(
+                'Download failed. Please click to open the post and use the download button inside it.',
+                'İndirme başarısız. Lütfen gönderiye tıklayarak açın ve oradaki indir butonunu kullanın.'
+            ));
         }
         resetBtn(false);
     });
@@ -2515,7 +2727,7 @@ function fallbackToDomImage(postContainer, shortcode, resetBtn = null) {
         }, resetBtn);
     } else {
         if (!autoDownloadState.active) {
-            showCustomAlert("Medya bulunamadı veya Video verisine erişilemedi. Gönderiye tıklayıp özel sayfasında açmayı deneyin.");
+            showCustomAlert(ct('Media not found or video data could not be accessed. Try clicking the post to open its dedicated page.', 'Medya bulunamadı veya Video verisine erişilemedi. Gönderiye tıklayıp özel sayfasında açmayı deneyin.'));
         }
         if (resetBtn) resetBtn(false);
     }
@@ -2645,7 +2857,7 @@ async function sendDownloadToBackground(item) {
                 if (chrome.runtime.lastError) {
                     resolve({ success: false, error: chrome.runtime.lastError.message });
                 } else {
-                    resolve(response || { success: false, error: 'Boş yanıt' });
+                    resolve(response || { success: false, error: ct('Empty response', 'Boş yanıt') });
                 }
             });
         } catch (err) {
@@ -2664,7 +2876,7 @@ async function processQueue() {
     const skippedItems = [];
 
     if (!autoDownloadState.active) {
-        updateStatusLabel("Kontrol ediliyor...", 'loading');
+        updateStatusLabel(ct('Checking...', 'Kontrol ediliyor...'), 'loading');
     }
 
     while (downloadQueue.length > 0) {
@@ -2678,9 +2890,9 @@ async function processQueue() {
             let checkTimeout = null;
             if (!autoDownloadState.active) {
                 const label = document.getElementById('ig-download-status-label');
-                if (label && label.textContent !== "İndiriliyor...") {
+                if (label && label.textContent !== 'İndiriliyor...' && label.textContent !== 'Downloading...') {
                     checkTimeout = setTimeout(() => {
-                        updateStatusLabel("İndiriliyor...", 'loading');
+                        updateStatusLabel(ct('Downloading...', 'İndiriliyor...'), 'loading');
                     }, 300);
                 }
             }
@@ -2693,6 +2905,10 @@ async function processQueue() {
                 showFolderIssueToast(response.folderStatus);
                 if (autoDownloadState.active) {
                     autoDownloadState.paused = true;
+                    syncFloatingControls(true, true);
+                    const pBtn = document.getElementById('ig-download-all-btn');
+                    if (pBtn) pBtn.dataset.paused = 'true';
+                    reportDomBulkStatus(ct('Paused — Folder permission needed', 'Duraklatıldı — Klasör izni gerekiyor'), true);
                     downloadQueue.unshift(item);
                     const keepGoing = await waitWhileDomPaused();
                     if (!keepGoing) break;
@@ -2707,7 +2923,7 @@ async function processQueue() {
 
             // İnternet kesildiyse (PC uyku / Wi-Fi kopması) anında hata vermek yerine bağlantının dönmesini bekle
             if (response && response.success === false && (response.error === 'NETWORK_DISCONNECTED' || !navigator.onLine)) {
-                updateStatusLabel("İnternet bağlantısı bekleniyor...", 'loading');
+                updateStatusLabel(ct('Waiting for internet connection...', 'İnternet bağlantısı bekleniyor...'), 'loading');
                 await new Promise((resolve) => {
                     if (navigator.onLine) return setTimeout(resolve, 2500);
                     const onBack = () => {
@@ -2769,11 +2985,12 @@ async function processQueue() {
 
             if (autoDownloadState.active) {
                 if (response && response.skipped) {
+                    autoDownloadState.skippedCount = (autoDownloadState.skippedCount || 0) + 1;
                     consecutiveSkips++;
                     if (autoDownloadState.allowEarlySkipStop && consecutiveSkips >= MAX_SKIPS) {
                         console.log('[IG Downloader] Yeterli sayıda eski dosya bulundu. Otomatik indirme durduruluyor.');
                         stopAutoDownload(true);
-                        showCustomAlert("Geçmişte indirilenlere ulaşıldı. İndirme tamamlandı!");
+                        showCustomAlert(ct('Reached previously downloaded posts. Download complete!', 'Geçmişte indirilenlere ulaşıldı. İndirme tamamlandı!'));
                         isProcessingQueue = false;
                         return;
                     }
@@ -2808,13 +3025,18 @@ async function processQueue() {
     if (!autoDownloadState.active) {
         if (downloadedNowCount > 0 && failedNowCount === 0) {
             updateStatusLabel(
-                downloadedNowCount > 1 ? `İndirildi (${downloadedNowCount})` : 'İndirildi',
+                downloadedNowCount > 1
+                    ? ct(`Downloaded (${downloadedNowCount})`, `İndirildi (${downloadedNowCount})`)
+                    : ct('Downloaded', 'İndirildi'),
                 'success'
             );
         } else if (downloadedNowCount > 0 && failedNowCount > 0) {
-            updateStatusLabel(`${downloadedNowCount} indirildi, ${failedNowCount} hata`, 'error');
+            updateStatusLabel(
+                ct(`${downloadedNowCount} downloaded, ${failedNowCount} errors`, `${downloadedNowCount} indirildi, ${failedNowCount} hata`),
+                'error'
+            );
         } else if (failedNowCount > 0) {
-            updateStatusLabel('İndirilemedi', 'error');
+            updateStatusLabel(ct('Download failed', 'İndirilemedi'), 'error');
         } else if (allSkipped && skippedItems.length > 0) {
             chrome.storage.local.get(['allowRedownload'], (res) => {
                 if (downloadQueue.length > 0 || isProcessingQueue) return;
@@ -2822,14 +3044,16 @@ async function processQueue() {
                     showRedownloadToast(skippedItems);
                 } else {
                     updateStatusLabel(
-                        skippedItems.length > 1 ? `Zaten mevcut (${skippedItems.length})` : 'Zaten mevcut',
+                        skippedItems.length > 1
+                            ? ct(`Already exists (${skippedItems.length})`, `Zaten mevcut (${skippedItems.length})`)
+                            : ct('Already exists', 'Zaten mevcut'),
                         'skipped'
                     );
                 }
             });
         } else {
             const label = document.getElementById('ig-download-status-label');
-            if (label && (label.textContent === "İndiriliyor..." || label.textContent === "Kontrol ediliyor...")) {
+            if (label && (label.textContent === 'İndiriliyor...' || label.textContent === 'Kontrol ediliyor...' || label.textContent === 'Downloading...' || label.textContent === 'Checking...')) {
                 updateStatusLabel(null);
             }
         }
@@ -2840,9 +3064,12 @@ async function processQueue() {
 // DURUM BİLDİRİMİ (TOAST) & OTOMATİK PROFİL İNDİRME
 // =========================================================================
 
+let autoDownloadRunCounter = 0;
+
 const autoDownloadState = {
     active: false,
     paused: false,
+    runId: 0,
     ownerKey: null,
     allowEarlySkipStop: false,
     tab: 'posts',
@@ -2853,14 +3080,15 @@ const autoDownloadState = {
     failedShortcodes: new Set(),
     retryCounts: {},
     successCount: 0,
+    skippedCount: 0,
     errorCount: 0
 };
 
-async function waitWhileDomPaused() {
-    while (autoDownloadState.active && autoDownloadState.paused) {
-        await new Promise((r) => setTimeout(r, 300));
+async function waitWhileDomPaused(expectedRunId = autoDownloadState.runId) {
+    while (autoDownloadState.active && autoDownloadState.runId === expectedRunId && autoDownloadState.paused) {
+        await new Promise((r) => setTimeout(r, 250));
     }
-    return autoDownloadState.active;
+    return autoDownloadState.active && autoDownloadState.runId === expectedRunId;
 }
 
 function getScrollBehavior() {
@@ -2869,17 +3097,21 @@ function getScrollBehavior() {
 
 document.addEventListener('visibilitychange', () => {
     if (!document.hidden && autoDownloadState.active && autoDownloadState.waitingForVisibility) {
+        const myRunId = autoDownloadState.runId;
         autoDownloadState.waitingForVisibility = false;
         autoDownloadState.idleTicks = 0;
         if (autoDownloadState.resumeTimer) {
             clearTimeout(autoDownloadState.resumeTimer);
             autoDownloadState.resumeTimer = null;
         }
-        // Sekmeye dönüldüğünde Instagram'ın IntersectionObserver'ını uyandır ve anında devam et
+        if (autoDownloadState.paused) {
+            processNextGridItem(myRunId);
+            return;
+        }
         window.scrollBy(0, 300);
-        updateStatusLabel(getStatusString('Devam ediliyor...'), 'loading');
+        updateStatusLabel(getStatusString(ct('Resuming...', 'Devam ediliyor...')), 'loading');
         setTimeout(() => {
-            if (autoDownloadState.active) processNextGridItem();
+            if (autoDownloadState.active && autoDownloadState.runId === myRunId) processNextGridItem(myRunId);
         }, 350);
     }
 });
@@ -2893,6 +3125,14 @@ const TOAST_ICONS = {
 };
 
 function updateStatusLabel(text, type = 'normal') {
+    const isCurrentlyPaused =
+        (autoDownloadState.active && autoDownloadState.paused) ||
+        (bgBulkState.active && bgBulkState.paused) ||
+        (bgBulkState.starting && bgBulkState.pendingPause);
+    if (isCurrentlyPaused && type === 'loading') {
+        return;
+    }
+
     let label = document.getElementById('ig-download-status-label');
     if (!label) {
         label = document.createElement('div');
@@ -2992,8 +3232,8 @@ function showFolderIssueToast(folderStatus) {
 
     const isRenew = folderStatus === 'needs_permission';
     const text = isRenew
-        ? 'Klasör yazma izni yenilenmeli'
-        : (folderStatus === 'missing_folder' ? 'Hedef klasör bulunamadı' : 'Hedef klasör seçilmedi');
+        ? ct('Folder write permission needs renewal', 'Klasör yazma izni yenilenmeli')
+        : (folderStatus === 'missing_folder' ? ct('Target folder not found', 'Hedef klasör bulunamadı') : ct('Target folder not selected', 'Hedef klasör seçilmedi'));
 
     label.innerHTML = '';
     const span = document.createElement('span');
@@ -3003,7 +3243,7 @@ function showFolderIssueToast(folderStatus) {
     actionBtn.type = 'button';
     actionBtn.className = 'ig-dl-toast-action-btn';
     actionBtn.style.backgroundColor = folderStatus === 'missing_folder' ? '#dc2626' : '#d97706';
-    actionBtn.textContent = isRenew ? 'İzni Yenile' : 'Hedef Klasör Seç';
+    actionBtn.textContent = isRenew ? ct('Renew Permission', 'İzni Yenile') : ct('Choose Folder', 'Hedef Klasör Seç');
     actionBtn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -3049,13 +3289,13 @@ function showRedownloadToast(skippedItems) {
     const msgSpan = document.createElement('span');
     msgSpan.className = 'ig-dl-apple-shake';
     msgSpan.textContent = skippedItems.length > 1
-        ? `Zaten mevcut (${skippedItems.length})`
-        : 'Zaten mevcut';
+        ? ct(`Already exists (${skippedItems.length})`, `Zaten mevcut (${skippedItems.length})`)
+        : ct('Already exists', 'Zaten mevcut');
 
     const redlBtn = document.createElement('button');
     redlBtn.type = 'button';
     redlBtn.className = 'ig-dl-toast-action-btn';
-    redlBtn.textContent = 'Tekrar İndir';
+    redlBtn.textContent = ct('Re-download', 'Tekrar İndir');
     redlBtn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -3080,11 +3320,14 @@ function showRedownloadToast(skippedItems) {
     }, 6000);
 }
 
-function startAutoDownload() {
+function startAutoDownload(initialPaused = false) {
+    resetBgBulkLocalState();
     const myGen = bulkCancelGeneration;
+    const myRunId = ++autoDownloadRunCounter;
     const ctx = getCurrentBulkContext();
     autoDownloadState.active = true;
-    autoDownloadState.paused = false;
+    autoDownloadState.paused = Boolean(initialPaused);
+    autoDownloadState.runId = myRunId;
     autoDownloadState.ownerKey = ctx.checkpointKey || (currentProfileUsername ? currentProfileUsername.toLowerCase() : null);
     autoDownloadState.allowEarlySkipStop = false;
     autoDownloadState.idleTicks = 0;
@@ -3097,6 +3340,7 @@ function startAutoDownload() {
     autoDownloadState.failedShortcodes.clear();
     autoDownloadState.retryCounts = {};
     autoDownloadState.successCount = 0;
+    autoDownloadState.skippedCount = 0;
     autoDownloadState.errorCount = 0;
     consecutiveSkips = 0;
     autoDownloadState.tab = window.location.pathname.includes('/reels/') ? 'reels' : 'posts';
@@ -3104,32 +3348,50 @@ function startAutoDownload() {
     const btn = document.getElementById('ig-download-all-btn');
     if (btn) {
         btn.dataset.state = 'active';
+        btn.dataset.paused = autoDownloadState.paused ? 'true' : 'false';
+        btn.title = autoDownloadState.paused
+            ? ct('Paused (Click to cancel)', 'Duraklatıldı (İptal etmek için tıkla)')
+            : ct('Click to cancel', 'İptal etmek için tıkla');
         btn.classList.remove('sticky-mode');
     }
 
-    syncFloatingControls(true, false);
-    updateStatusLabel('Geçmiş yükleniyor...', 'loading');
+    syncFloatingControls(true, autoDownloadState.paused);
+    if (autoDownloadState.paused) {
+        const pausedText = ct('Paused — checkpoint saved', 'Duraklatıldı — kaldığı yer kaydedildi');
+        updateStatusLabel(getStatusString(pausedText), 'paused');
+        reportDomBulkStatus(pausedText, true);
+    } else {
+        const loadingText = ct('Loading history...', 'Geçmiş yükleniyor...');
+        updateStatusLabel(loadingText, 'loading');
+        reportDomBulkStatus(loadingText, true);
+    }
 
     chrome.runtime.sendMessage({ action: 'GET_BULK_STATUS', username: currentProfileUsername, checkpointKey: ctx.checkpointKey }, (status) => {
         if (chrome.runtime.lastError) status = null;
-        if (myGen !== bulkCancelGeneration || !autoDownloadState.active) return;
+        if (myGen !== bulkCancelGeneration || !autoDownloadState.active || autoDownloadState.runId !== myRunId) return;
         autoDownloadState.allowEarlySkipStop = Boolean(status && status.checkpoint && status.checkpoint.completed === true);
 
         chrome.runtime.sendMessage({ action: 'GET_HISTORY_SHORTCODES', username: currentProfileUsername }, (response) => {
             if (chrome.runtime.lastError) response = null;
-            if (myGen !== bulkCancelGeneration || !autoDownloadState.active) return;
+            if (myGen !== bulkCancelGeneration || !autoDownloadState.active || autoDownloadState.runId !== myRunId) return;
             if (response && Array.isArray(response.shortcodes)) {
                 response.shortcodes.forEach((code) => autoDownloadState.downloadedShortcodes.add(code));
             }
 
-            if (!autoDownloadState.active) return;
-            updateStatusLabel('Taranıyor...', 'loading');
-            processNextGridItem();
+            if (!autoDownloadState.active || autoDownloadState.runId !== myRunId) return;
+            if (!autoDownloadState.paused) {
+                const scanText = ct('Scanning...', 'Taranıyor...');
+                updateStatusLabel(scanText, 'loading');
+                reportDomBulkStatus(scanText, true);
+            }
+            processNextGridItem(myRunId);
         });
     });
 }
 
 function stopAutoDownload(success = false) {
+    autoDownloadRunCounter++;
+    autoDownloadState.runId = autoDownloadRunCounter;
     autoDownloadState.active = false;
     autoDownloadState.paused = false;
     autoDownloadState.ownerKey = null;
@@ -3138,6 +3400,7 @@ function stopAutoDownload(success = false) {
         clearTimeout(autoDownloadState.resumeTimer);
         autoDownloadState.resumeTimer = null;
     }
+    reportDomBulkStatus('', false);
     if (!success) {
         clearPendingDownloadQueue();
     }
@@ -3151,23 +3414,23 @@ function stopAutoDownload(success = false) {
         btn.dataset.paused = 'false';
         if (success) {
             btn.dataset.state = 'success';
-            updateStatusLabel(`Bitti (Başarılı: ${autoDownloadState.successCount}, Hata: ${autoDownloadState.errorCount})`);
+            updateStatusLabel(ct(`Done (OK: ${autoDownloadState.successCount}, Errors: ${autoDownloadState.errorCount})`, `Bitti (Başarılı: ${autoDownloadState.successCount}, Hata: ${autoDownloadState.errorCount})`));
             setTimeout(() => {
                 if (btn && !autoDownloadState.active && !bgBulkState.active) {
                     btn.dataset.state = 'idle';
-                    btn.title = 'Tümünü İndir';
+                    btn.title = ct('Download All', 'Tümünü İndir');
                     btn.classList.remove('sticky-mode');
                 }
                 updateStatusLabel('');
             }, 4000);
         } else {
             btn.dataset.state = 'idle';
-            btn.title = 'Tümünü İndir';
+            btn.title = ct('Download All', 'Tümünü İndir');
             btn.classList.remove('sticky-mode');
-            updateStatusLabel(`İptal edildi (Başarılı: ${autoDownloadState.successCount}, Hata: ${autoDownloadState.errorCount})`);
+            updateStatusLabel(ct(`Canceled (OK: ${autoDownloadState.successCount}, Errors: ${autoDownloadState.errorCount})`, `İptal edildi (Başarılı: ${autoDownloadState.successCount}, Hata: ${autoDownloadState.errorCount})`));
         }
     } else {
-        updateStatusLabel(success ? '' : 'İndirme iptal edildi');
+        updateStatusLabel(success ? '' : ct('Download canceled', 'İndirme iptal edildi'));
     }
 
     if (success && sessionStorage.getItem('ig_dl_return_to_collections') === 'true') {
@@ -3179,23 +3442,30 @@ function stopAutoDownload(success = false) {
 }
 
 function getStatusString(actionText) {
-    return `${actionText} (Başarılı: ${autoDownloadState.successCount}, Hata: ${autoDownloadState.errorCount})`;
+    return ct(
+        `${actionText} (OK: ${autoDownloadState.successCount}, Errors: ${autoDownloadState.errorCount})`,
+        `${actionText} (Başarılı: ${autoDownloadState.successCount}, Hata: ${autoDownloadState.errorCount})`
+    );
 }
 
-async function waitForGridButtonResult(gridBtn, maxWaitMs = 25000) {
-    const start = Date.now();
-    while (Date.now() - start < maxWaitMs) {
-        if (!autoDownloadState.active) return 'aborted';
+async function waitForGridButtonResult(gridBtn, maxWaitMs = 25000, expectedRunId = autoDownloadState.runId) {
+    let elapsedActiveMs = 0;
+    const stepMs = 250;
+    while (elapsedActiveMs < maxWaitMs) {
+        if (!autoDownloadState.active || autoDownloadState.runId !== expectedRunId) return 'aborted';
         const st = gridBtn.dataset.dlState;
         if (st === 'success' || st === 'error') return st;
-        await new Promise((r) => setTimeout(r, 300));
+        await new Promise((r) => setTimeout(r, stepMs));
+        if (!autoDownloadState.paused) {
+            elapsedActiveMs += stepMs;
+        }
     }
     return 'timeout';
 }
 
-async function processNextGridItem() {
-    if (!autoDownloadState.active) return;
-    if (!(await waitWhileDomPaused())) return;
+async function processNextGridItem(myRunId = autoDownloadState.runId) {
+    if (!autoDownloadState.active || autoDownloadState.runId !== myRunId) return;
+    if (!(await waitWhileDomPaused(myRunId))) return;
 
     const links = Array.from(document.querySelectorAll('a[href*="/p/"], a[href*="/reel/"], a[href*="/reels/"]'));
     let nextLink = null;
@@ -3220,16 +3490,19 @@ async function processNextGridItem() {
         let gridBtn = nextLink.querySelector('.ig-dl-grid-btn');
         if (!gridBtn) {
             await new Promise((r) => setTimeout(r, 500));
-            if (!autoDownloadState.active) return;
+            if (!(await waitWhileDomPaused(myRunId))) return;
             gridBtn = nextLink.querySelector('.ig-dl-grid-btn');
         }
 
         if (gridBtn) {
-            gridBtn.click();
+            if (!(await waitWhileDomPaused(myRunId))) return;
             autoDownloadState.downloadedShortcodes.add(shortcode);
-            updateStatusLabel(getStatusString('İndiriliyor...'), 'loading');
+            const dlText = ct('Downloading...', 'İndiriliyor...');
+            updateStatusLabel(getStatusString(dlText), 'loading');
+            reportDomBulkStatus(dlText, true);
+            gridBtn.click();
 
-            const result = await waitForGridButtonResult(gridBtn, 25000);
+            const result = await waitForGridButtonResult(gridBtn, 25000, myRunId);
             if (result === 'aborted') return;
 
             if (result === 'success') {
@@ -3238,35 +3511,48 @@ async function processNextGridItem() {
                 autoDownloadState.errorCount++;
                 autoDownloadState.failedShortcodes.add(shortcode);
             }
+            if (autoDownloadState.active && autoDownloadState.runId === myRunId) {
+                if (autoDownloadState.paused) {
+                    const pausedText = ct('Paused — checkpoint saved', 'Duraklatıldı — kaldığı yer kaydedildi');
+                    updateStatusLabel(getStatusString(pausedText), 'paused');
+                    reportDomBulkStatus(pausedText, true);
+                } else {
+                    updateStatusLabel(getStatusString(dlText), 'loading');
+                    reportDomBulkStatus(dlText, true);
+                }
+            }
         } else {
             autoDownloadState.downloadedShortcodes.add(shortcode);
             autoDownloadState.errorCount++;
             autoDownloadState.failedShortcodes.add(shortcode);
+            if (autoDownloadState.active && autoDownloadState.runId === myRunId) {
+                reportDomBulkStatus(ct('Downloading...', 'İndiriliyor...'), true);
+            }
         }
 
+        if (!(await waitWhileDomPaused(myRunId))) return;
         await new Promise((r) => setTimeout(r, 1100));
-        if (!autoDownloadState.active) return;
-        processNextGridItem();
+        if (!(await waitWhileDomPaused(myRunId))) return;
+        processNextGridItem(myRunId);
     } else {
         const prevScrollY = window.scrollY;
         window.scrollBy(0, 900);
 
-        // Sekme gizliyken veya tarayıcı simge durumundayken idleTicks artırılmaz;
-        // böylece Instagram yeni gönderileri yükleyemezse indirme yanlışlıkla yarıda kesilmez.
         if (document.hidden) {
             autoDownloadState.waitingForVisibility = true;
-            updateStatusLabel(getStatusString('Arka planda bekleniyor...'), 'loading');
+            const bgWaitText = ct('Waiting in background...', 'Arka planda bekleniyor...');
+            updateStatusLabel(getStatusString(bgWaitText), 'loading');
+            reportDomBulkStatus(bgWaitText, true);
             if (autoDownloadState.resumeTimer) clearTimeout(autoDownloadState.resumeTimer);
             autoDownloadState.resumeTimer = setTimeout(() => {
                 autoDownloadState.resumeTimer = null;
-                if (!autoDownloadState.active) return;
-                processNextGridItem();
+                if (!autoDownloadState.active || autoDownloadState.runId !== myRunId) return;
+                processNextGridItem(myRunId);
             }, 2500);
             return;
         }
 
         autoDownloadState.waitingForVisibility = false;
-        // Kullanıcı sayfayı yukarı kaydırdıysa veya Instagram yükleme animasyonu görünüyorsa ASLA idleTicks artırma!
         const docHeight = document.documentElement ? document.documentElement.scrollHeight : 0;
         const isSpinnerVisible = Boolean(
             document.querySelector('[role="progressbar"], svg[aria-label*="Yükleniyor" i], svg[aria-label*="Loading" i]')
@@ -3278,15 +3564,16 @@ async function processNextGridItem() {
             autoDownloadState.idleTicks = 0;
         } else if (scrollStuckAtBottom || actuallyNearBottom) {
             autoDownloadState.idleTicks++;
-            // 4. ve 7. denemede Instagram'ın IntersectionObserver tetikleyicisini canlandırmak için küçük yukarı-aşağı dürtme yap
             if (autoDownloadState.idleTicks === 4 || autoDownloadState.idleTicks === 7) {
                 window.scrollBy(0, -280);
                 await new Promise((r) => setTimeout(r, 350));
-                if (!autoDownloadState.active) return;
+                if (!(await waitWhileDomPaused(myRunId))) return;
                 window.scrollBy(0, 750);
             }
         }
-        updateStatusLabel(getStatusString('Taranıyor...'), 'loading');
+        const scanText = ct('Scanning...', 'Taranıyor...');
+        updateStatusLabel(getStatusString(scanText), 'loading');
+        reportDomBulkStatus(scanText, true);
 
         if (autoDownloadState.idleTicks > 10) {
             if (!currentCollectionName && autoDownloadState.tab === 'posts') {
@@ -3294,36 +3581,38 @@ async function processNextGridItem() {
                 if (reelsTabBtn) {
                     autoDownloadState.tab = 'reels';
                     autoDownloadState.idleTicks = 0;
-                    updateStatusLabel(getStatusString('Reels geçiliyor...'), 'loading');
+                    const switchText = ct('Switching to Reels...', 'Reels geçiliyor...');
+                    updateStatusLabel(getStatusString(switchText), 'loading');
+                    reportDomBulkStatus(switchText, true);
                     reelsTabBtn.click();
                     await new Promise((r) => setTimeout(r, 3000));
-                    if (!autoDownloadState.active) return;
-                    processNextGridItem();
+                    if (!(await waitWhileDomPaused(myRunId))) return;
+                    processNextGridItem(myRunId);
                     return;
                 }
             }
 
             if (autoDownloadState.failedShortcodes.size > 0) {
-                processFailedItems();
+                processFailedItems(myRunId);
             } else {
                 window.scrollTo({ top: 0, behavior: getScrollBehavior() });
                 stopAutoDownload(true);
             }
         } else {
             await new Promise((r) => setTimeout(r, 2000));
-            if (!autoDownloadState.active) return;
-            processNextGridItem();
+            if (!(await waitWhileDomPaused(myRunId))) return;
+            processNextGridItem(myRunId);
         }
     }
 }
 
-async function processFailedItems() {
+async function processFailedItems(myRunId = autoDownloadState.runId) {
     const failedList = Array.from(autoDownloadState.failedShortcodes);
     let i = 0;
 
     for (const code of failedList) {
-        if (!autoDownloadState.active) return;
-        if (!(await waitWhileDomPaused())) return;
+        if (!autoDownloadState.active || autoDownloadState.runId !== myRunId) return;
+        if (!(await waitWhileDomPaused(myRunId))) return;
 
         const currentTry = autoDownloadState.retryCounts[code] || 0;
         if (currentTry >= 2) {
@@ -3332,12 +3621,13 @@ async function processFailedItems() {
         }
 
         autoDownloadState.retryCounts[code] = currentTry + 1;
-        updateStatusLabel(`Hatalı gönderiler tekrar deneniyor... (${i + 1}/${failedList.length})`, 'loading');
+        updateStatusLabel(ct(`Retrying failed posts... (${i + 1}/${failedList.length})`, `Hatalı gönderiler tekrar deneniyor... (${i + 1}/${failedList.length})`), 'loading');
 
         const link = document.querySelector(`a[href*="/${code}/"]`);
         if (link) {
             link.scrollIntoView({ behavior: getScrollBehavior(), block: 'center' });
             await new Promise((r) => setTimeout(r, 800));
+            if (!(await waitWhileDomPaused(myRunId))) return;
 
             const btn = link.querySelector('.ig-dl-grid-btn');
             if (btn) {
@@ -3348,7 +3638,7 @@ async function processFailedItems() {
                 btn.style.pointerEvents = 'auto';
                 btn.click();
 
-                const result = await waitForGridButtonResult(btn, 25000);
+                const result = await waitForGridButtonResult(btn, 25000, myRunId);
                 if (result === 'aborted') return;
 
                 if (result === 'success') {
@@ -3359,6 +3649,7 @@ async function processFailedItems() {
                 }
             } else {
                 const fresh = await fetchPostMedia(code);
+                if (!autoDownloadState.active || autoDownloadState.runId !== myRunId) return;
                 if (fresh.length > 0) {
                     autoDownloadState.failedShortcodes.delete(code);
                     autoDownloadState.errorCount = Math.max(0, autoDownloadState.errorCount - 1);
@@ -3375,11 +3666,12 @@ async function processFailedItems() {
         i++;
     }
 
+    if (!autoDownloadState.active || autoDownloadState.runId !== myRunId) return;
     if (
         autoDownloadState.failedShortcodes.size > 0 &&
         Array.from(autoDownloadState.failedShortcodes).some((code) => (autoDownloadState.retryCounts[code] || 0) < 2)
     ) {
-        processFailedItems();
+        processFailedItems(myRunId);
     } else {
         window.scrollTo({ top: 0, behavior: getScrollBehavior() });
         stopAutoDownload(true);

@@ -5,6 +5,7 @@ import {
 import {
     GITHUB_REPO,
     SUPPORT_URL,
+    WEBSITE_URL,
     isStoreManagedExtension,
     getCachedUpdateInfo,
     checkForUpdates,
@@ -14,6 +15,12 @@ import {
     getSupportReminderInfo,
     recordSupportAction
 } from './shared/updater.js';
+import {
+    LANGUAGE_STORAGE_KEY,
+    resolveLanguage,
+    t,
+    applyI18nToDocument
+} from './shared/i18n.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     const statusMsg = document.getElementById('status-message');
@@ -63,6 +70,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let currentBulkPaused = false;
     let statusTimer = null;
     let isSettingsTabActive = false;
+    let isInstagramTabActive = false;
+    let lastBulkStatus = null;
     let lastDirectFolderState = null;
     let activeListTab = 'completed';
     let lastCompletedCount = 0;
@@ -73,21 +82,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const SETTINGS_PAGE_PREFIX = chrome.runtime.getURL('settings.html');
 
-    function syncActiveTabContext() {
-        if (!chrome.tabs || !chrome.tabs.query) return;
+    function syncActiveTabContext(onDone) {
+        if (!chrome.tabs || !chrome.tabs.query) {
+            if (typeof onDone === 'function') onDone();
+            return;
+        }
         chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-            if (chrome.runtime.lastError) return;
-            const activeTab = tabs && tabs[0];
-            const nextVal = Boolean(activeTab && activeTab.url && activeTab.url.startsWith(SETTINGS_PAGE_PREFIX));
-            if (nextVal !== isSettingsTabActive) {
-                isSettingsTabActive = nextVal;
-                if (lastDirectFolderState) renderDirectFolderUI(lastDirectFolderState);
+            if (!chrome.runtime.lastError) {
+                const activeTab = tabs && tabs[0];
+                const url = (activeTab && activeTab.url) || '';
+                const nextSettingsActive = Boolean(url && url.startsWith(SETTINGS_PAGE_PREFIX));
+                const nextInstagramActive = Boolean(url && /^https?:\/\/(?:[^/]+\.)?instagram\.com(?:\/|$)/i.test(url));
+                if (nextSettingsActive !== isSettingsTabActive) {
+                    isSettingsTabActive = nextSettingsActive;
+                    if (lastDirectFolderState) renderDirectFolderUI(lastDirectFolderState);
+                }
+                if (nextInstagramActive !== isInstagramTabActive) {
+                    isInstagramTabActive = nextInstagramActive;
+                    renderBulkBanner(lastBulkStatus);
+                }
             }
+            if (typeof onDone === 'function') onDone();
         });
     }
 
     if (chrome.tabs && chrome.tabs.onActivated) {
-        chrome.tabs.onActivated.addListener(syncActiveTabContext);
+        chrome.tabs.onActivated.addListener(() => syncActiveTabContext());
     }
     if (chrome.tabs && chrome.tabs.onUpdated) {
         chrome.tabs.onUpdated.addListener((_tabId, changeInfo, tab) => {
@@ -127,9 +147,32 @@ document.addEventListener('DOMContentLoaded', () => {
         document.body.classList.toggle('dark', isDark);
     }
 
+    let currentLang = resolveLanguage('auto');
+
+    function applyPopupLanguage(settingLang) {
+        currentLang = resolveLanguage(settingLang);
+        applyI18nToDocument(currentLang);
+        const guideFsBtn = document.getElementById('guide-open-fs-btn');
+        if (guideFsBtn && !guideFsBtn.dataset.bound) {
+            guideFsBtn.dataset.bound = '1';
+            guideFsBtn.addEventListener('click', () => {
+                chrome.tabs.create({ url: 'chrome://settings/content/filesystem' });
+            });
+        }
+        if (lastDirectFolderState) renderDirectFolderUI(lastDirectFolderState);
+        lastCompletedRenderKey = '';
+        refreshCompletedList();
+        lastProfilesRenderKey = '';
+        updateProfilesSortButton();
+        updateClearCompletedVisibility();
+        renderProfilesList(true);
+        refreshBulkBanner();
+    }
+
     function loadAndApplyTheme(onDone) {
-        chrome.storage.local.get(['theme', 'carouselMode'], (res) => {
+        chrome.storage.local.get(['theme', 'carouselMode', LANGUAGE_STORAGE_KEY], (res) => {
             applyTheme((res && res.theme) || 'system');
+            applyPopupLanguage((res && res[LANGUAGE_STORAGE_KEY]) || 'auto');
             if (res && res.carouselMode) {
                 const el = document.querySelector(`input[name="carouselMode"][value="${res.carouselMode}"]`);
                 if (el) el.checked = true;
@@ -148,60 +191,87 @@ document.addEventListener('DOMContentLoaded', () => {
         if (area === 'local' && changes.theme) {
             applyTheme(changes.theme.newValue || 'system');
         }
+        if (area === 'local' && changes[LANGUAGE_STORAGE_KEY]) {
+            applyPopupLanguage(changes[LANGUAGE_STORAGE_KEY].newValue || 'auto');
+        }
     });
+
+    chrome.runtime.onMessage.addListener((msg) => {
+        if (!msg) return;
+        if (msg.action === 'PANEL_BULK_REFRESH' || msg.action === 'BULK_STATUS_UPDATE') {
+            refreshBulkBanner();
+        }
+    });
+
+    function renderBulkBanner(status) {
+        if (!activeBulkBanner) return;
+        lastBulkStatus = status && status.active ? status : null;
+        if (!status || !status.active) {
+            activeBulkBanner.classList.add('hidden');
+            currentBulkPaused = false;
+            return;
+        }
+        currentBulkPaused = Boolean(status.paused);
+        // Instagram sekmesi ön plandayken sayfa üzerindeki yüzen kontroller zaten görünür olduğu için Yan Panel kartını gizle
+        if (isInstagramTabActive) {
+            activeBulkBanner.classList.add('hidden');
+            return;
+        }
+        activeBulkBanner.classList.remove('hidden');
+        if (bulkBannerTitle) {
+            const targetTitle = status.mode === 'saved'
+                ? `${status.collectionName || t('savedCollectionFallback', {}, currentLang)}`
+                : `@${status.username || t('profileFallback', {}, currentLang)}`;
+            bulkBannerTitle.textContent = `${targetTitle} · ${status.statusText || t('downloadingDots', {}, currentLang)}`;
+        }
+        if (bulkBannerSub) {
+            bulkBannerSub.textContent = status.errorCount > 0
+                ? t('bulkStatsSubErr', { dl: status.downloadedCount, skip: status.skippedCount, err: status.errorCount }, currentLang)
+                : t('bulkStatsSub', { dl: status.downloadedCount, skip: status.skippedCount }, currentLang);
+        }
+        if (pauseBulkBtn) {
+            pauseBulkBtn.textContent = currentBulkPaused ? t('btnResume', {}, currentLang) : t('btnPause', {}, currentLang);
+            pauseBulkBtn.classList.toggle('is-paused', currentBulkPaused);
+        }
+        if (bulkQueueRow && bulkQueueChips) {
+            const queue = Array.isArray(status.queue) ? status.queue : [];
+            bulkQueueRow.classList.toggle('hidden', queue.length === 0);
+            bulkQueueChips.innerHTML = '';
+            for (const item of queue) {
+                const chip = document.createElement('span');
+                chip.className = 'bulk-queue-chip';
+
+                const text = document.createElement('span');
+                text.className = 'bulk-queue-chip-text';
+                text.textContent = item.label || `@${item.username}`;
+                text.title = text.textContent;
+
+                const rmBtn = document.createElement('button');
+                rmBtn.type = 'button';
+                rmBtn.className = 'bulk-queue-remove';
+                rmBtn.textContent = '×';
+                rmBtn.title = t('removeFromQueueTip', {}, currentLang);
+                rmBtn.addEventListener('click', () => {
+                    chrome.runtime.sendMessage({ action: 'REMOVE_FROM_BULK_QUEUE', checkpointKey: item.checkpointKey }, () => {
+                        refreshBulkBanner();
+                    });
+                });
+
+                chip.appendChild(text);
+                chip.appendChild(rmBtn);
+                bulkQueueChips.appendChild(chip);
+            }
+        }
+    }
 
     function refreshBulkBanner() {
         if (!activeBulkBanner) return;
         chrome.runtime.sendMessage({ action: 'GET_BULK_STATUS' }, (status) => {
-            if (chrome.runtime.lastError || !status || !status.active) {
-                activeBulkBanner.classList.add('hidden');
-                currentBulkPaused = false;
+            if (chrome.runtime.lastError) {
+                renderBulkBanner(null);
                 return;
             }
-            activeBulkBanner.classList.remove('hidden');
-            currentBulkPaused = Boolean(status.paused);
-            if (bulkBannerTitle) {
-                const targetTitle = status.mode === 'saved'
-                    ? `${status.collectionName || 'Kayıtlılar'}`
-                    : `@${status.username || 'profil'}`;
-                bulkBannerTitle.textContent = `${targetTitle} · ${status.statusText || 'İndiriliyor...'}`;
-            }
-            if (bulkBannerSub) {
-                bulkBannerSub.textContent = `İndirilen: ${status.downloadedCount} · Atlanan: ${status.skippedCount}${status.errorCount > 0 ? ' · Hata: ' + status.errorCount : ''}`;
-            }
-            if (pauseBulkBtn) {
-                pauseBulkBtn.textContent = currentBulkPaused ? 'Devam Et' : 'Duraklat';
-                pauseBulkBtn.classList.toggle('is-paused', currentBulkPaused);
-            }
-            if (bulkQueueRow && bulkQueueChips) {
-                const queue = Array.isArray(status.queue) ? status.queue : [];
-                bulkQueueRow.classList.toggle('hidden', queue.length === 0);
-                bulkQueueChips.innerHTML = '';
-                for (const item of queue) {
-                    const chip = document.createElement('span');
-                    chip.className = 'bulk-queue-chip';
-
-                    const text = document.createElement('span');
-                    text.className = 'bulk-queue-chip-text';
-                    text.textContent = item.label || `@${item.username}`;
-                    text.title = text.textContent;
-
-                    const rmBtn = document.createElement('button');
-                    rmBtn.type = 'button';
-                    rmBtn.className = 'bulk-queue-remove';
-                    rmBtn.textContent = '×';
-                    rmBtn.title = 'Sıradan çıkar';
-                    rmBtn.addEventListener('click', () => {
-                        chrome.runtime.sendMessage({ action: 'REMOVE_FROM_BULK_QUEUE', checkpointKey: item.checkpointKey }, () => {
-                            refreshBulkBanner();
-                        });
-                    });
-
-                    chip.appendChild(text);
-                    chip.appendChild(rmBtn);
-                    bulkQueueChips.appendChild(chip);
-                }
-            }
+            renderBulkBanner(status);
         });
     }
 
@@ -237,20 +307,20 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (quickFolderTitle) {
             quickFolderTitle.textContent = !isDirect
-                ? 'İndirilenler / Instagram_Downloader'
-                : (folderName || 'Seçilmedi');
+                ? t('standardFolderLabel', {}, currentLang)
+                : (folderName || t('setDirectNotSelected', {}, currentLang));
         }
         if (quickFolderSub) {
             if (!isDirect) {
-                quickFolderSub.textContent = 'Standart Mod';
+                quickFolderSub.textContent = t('standardModeLabel', {}, currentLang);
             } else if (status === 'granted') {
-                quickFolderSub.textContent = '✓ Doğrudan yazma aktif';
+                quickFolderSub.textContent = t('directWriteActive', {}, currentLang);
             } else if (status === 'needs_permission') {
-                quickFolderSub.textContent = 'Yazma izni yenilenmeli';
+                quickFolderSub.textContent = t('folderRenewTip', {}, currentLang);
             } else if (status === 'missing_folder') {
-                quickFolderSub.textContent = 'Klasör bulunamadı';
+                quickFolderSub.textContent = t('folderNotFound', {}, currentLang);
             } else {
-                quickFolderSub.textContent = 'Hedef klasör seçin';
+                quickFolderSub.textContent = t('folderSelectHint', {}, currentLang);
             }
         }
         if (quickFolderStatusIcon && quickFolderStatusSvg) {
@@ -258,15 +328,15 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!isDirect || status === 'granted') {
                 quickFolderStatusIcon.classList.add('is-ok');
                 quickFolderStatusSvg.style.setProperty('--icon-url', "url('icons/lucide/check.svg')");
-                quickFolderStatusIcon.title = isDirect ? 'Doğrudan Klasöre Yaz aktif ve hazır' : 'Standart Mod aktif';
+                quickFolderStatusIcon.title = isDirect ? t('folderActiveReadyTip', {}, currentLang) : t('standardModeActiveTip', {}, currentLang);
             } else if (isMissing) {
                 quickFolderStatusIcon.classList.add('is-danger');
                 quickFolderStatusSvg.style.setProperty('--icon-url', "url('icons/lucide/alert-circle.svg')");
-                quickFolderStatusIcon.title = 'Hedef klasör bulunamadı';
+                quickFolderStatusIcon.title = t('folderNotFoundTip', {}, currentLang);
             } else {
                 quickFolderStatusIcon.classList.add('is-warn');
                 quickFolderStatusSvg.style.setProperty('--icon-url', "url('icons/lucide/alert-circle.svg')");
-                quickFolderStatusIcon.title = status === 'needs_permission' ? 'Yazma izni yenilenmeli' : 'Hedef klasör seçilmedi';
+                quickFolderStatusIcon.title = status === 'needs_permission' ? t('folderRenewTip', {}, currentLang) : t('folderNotSelectedTip', {}, currentLang);
             }
         }
 
@@ -274,19 +344,19 @@ document.addEventListener('DOMContentLoaded', () => {
             const showBannerInPanel = hasFolderIssue && !isSettingsTabActive;
             folderAlertBanner.classList.toggle('hidden', !showBannerInPanel);
             if (showBannerInPanel) {
-                const label = folderName ? `"${folderName}"` : 'Hedef klasör';
+                const label = folderName ? `"${folderName}"` : t('targetFolderFallback', {}, currentLang);
                 if (folderAlertText) {
                     if (status === 'missing_folder') {
-                        folderAlertText.textContent = `${label} taşınmış, silinmiş veya erişilemiyor. Ayarlar'dan yeni klasör seçin.`;
+                        folderAlertText.textContent = t('folderMissingPopup', { label }, currentLang);
                     } else if (status === 'needs_permission') {
-                        folderAlertText.textContent = `${label} klasörüne yazma izni yenilenmeli. Ayarlar'da tek tıkla onaylayın.`;
+                        folderAlertText.textContent = t('folderRenewPopup', { label }, currentLang);
                     } else {
-                        folderAlertText.textContent = 'Doğrudan Klasöre Yaz modu açık. Önce Ayarlar\'dan hedef klasörü seçin.';
+                        folderAlertText.textContent = t('folderUnconfiguredPopup', {}, currentLang);
                     }
                 }
                 if (alertPrimaryBtn && alertPrimaryLabel) {
                     alertPrimaryBtn.classList.toggle('is-danger', isMissing);
-                    alertPrimaryLabel.textContent = showRenew ? 'Ayarlar\'da İzni Yenile' : 'Ayarlar\'da Klasör Seç';
+                    alertPrimaryLabel.textContent = showRenew ? t('folderRenewBtnPopup', {}, currentLang) : t('folderPickBtnPopup', {}, currentLang);
                     alertPrimaryLabel.classList.add('casio-blink');
                 }
             }
@@ -335,12 +405,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const yesBtn = document.createElement('button');
         yesBtn.type = 'button';
-        yesBtn.textContent = confirmLabel || 'Evet, Sil';
+        yesBtn.textContent = confirmLabel || t('btnYesDelete', {}, currentLang);
         yesBtn.style.cssText = 'padding:7px 14px;background:#ef4444;color:#fff;border:none;border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;';
 
         const noBtn = document.createElement('button');
         noBtn.type = 'button';
-        noBtn.textContent = 'İptal';
+        noBtn.textContent = t('btnCancel', {}, currentLang);
         noBtn.style.cssText = 'padding:7px 14px;background:var(--hover-bg);color:var(--text-color);border:1px solid var(--border-color);border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;';
 
         noBtn.addEventListener('click', () => overlay.remove());
@@ -366,8 +436,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const hasItems = isCompleted ? lastCompletedCount > 0 : allProfiles.length > 0;
         clearCompletedBtn.classList.toggle('hidden', !hasItems);
         clearCompletedBtn.title = isCompleted
-            ? 'Tamamlandı listesini temizle'
-            : 'Tüm indirme geçmişini temizle';
+            ? t('clearCompletedTip', {}, currentLang)
+            : t('clearAllHistoryTip', {}, currentLang);
     }
 
     let listTabsSlideTimer = null;
@@ -471,7 +541,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const baseName = pathParts[pathParts.length - 1] || normPath || 'medya';
             const parentFolder = pathParts.length >= 2 ? pathParts[pathParts.length - 2] : '';
             const isVideo = item.mediaType === 'video' || /\.(mp4|webm|mov)$/i.test(baseName);
-            const typeLabel = isVideo ? 'Video' : 'Fotoğraf';
+            const typeLabel = isVideo ? t('mediaVideo', {}, currentLang) : t('mediaPhoto', {}, currentLang);
 
             let timeLabel = '';
             if (item.completedAt) {
@@ -486,7 +556,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const folderLabel = /^(Posts|Reels|Stories)$/i.test(parentFolder)
                 ? parentFolder
-                : (normPath.includes('/Collections/') ? 'Koleksiyon' : '');
+                : (normPath.includes('/Collections/') ? (currentLang === 'tr' ? 'Koleksiyon' : 'Collection') : '');
 
             const info = document.createElement('div');
             info.className = 'completed-item-info';
@@ -498,7 +568,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const metaEl = document.createElement('div');
             metaEl.className = 'completed-item-meta';
-            const modeLabel = item.downloadMode === 'direct_folder' ? 'Doğrudan' : 'Standart';
+            const modeLabel = item.downloadMode === 'direct_folder' ? t('modeDirectShort', {}, currentLang) : t('modeStandardShort', {}, currentLang);
             metaEl.textContent = folderLabel ? `${modeLabel} · ${folderLabel}` : modeLabel;
             metaEl.title = baseName;
 
@@ -512,15 +582,15 @@ document.addEventListener('DOMContentLoaded', () => {
             previewBtn.type = 'button';
             previewBtn.className = 'completed-action-btn';
             previewBtn.innerHTML = `<span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/external-link.svg')"></span>`;
-            previewBtn.title = 'Yeni Sekmede Önizle';
+            previewBtn.title = t('previewInNewTabTip', {}, currentLang);
             previewBtn.addEventListener('click', async () => {
                 if (item.downloadMode === 'direct_folder') {
                     const r = await openDirectFileInNewTab(item.filename, { configuredDownloadFolder: 'Instagram_Downloader' });
                     if (!r.ok) {
                         if (r.status === 'needs_permission') {
-                            showStatus('Önizleme için Ayarlar\'dan klasör iznini yenileyin.', true, 3000);
+                            showStatus(t('previewRenewPermErr', {}, currentLang), true, 3000);
                         } else {
-                            showStatus('Dosya klasörde bulunamadı.', true, 2600);
+                            showStatus(t('fileNotFoundInFolderErr', {}, currentLang), true, 2600);
                         }
                     }
                 } else if (typeof item.downloadId === 'number' && chrome.downloads) {
@@ -530,7 +600,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         chrome.downloads.show(item.downloadId);
                     }
                 } else {
-                    showStatus('Bu dosya için önizleme kullanılamıyor.', true, 2400);
+                    showStatus(t('previewUnavailableErr', {}, currentLang), true, 2400);
                 }
             });
 
@@ -538,14 +608,14 @@ document.addEventListener('DOMContentLoaded', () => {
             copyBtn.type = 'button';
             copyBtn.className = 'completed-action-btn';
             copyBtn.innerHTML = `<span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/clipboard-copy.svg')"></span>`;
-            copyBtn.title = 'Klasör Yolunu Kopyala';
+            copyBtn.title = t('copyFolderPathTip', {}, currentLang);
             copyBtn.addEventListener('click', async () => {
                 const copyPath = buildCopyableFolderPath(item.filename);
                 try {
                     await navigator.clipboard.writeText(copyPath);
-                    showStatus(`Klasör yolu kopyalandı: ${copyPath}`, false, 2800);
+                    showStatus(t('pathCopiedToast', { path: copyPath }, currentLang), false, 2800);
                 } catch (_) {
-                    showStatus('Panoya kopyalanamadı!', true, 2400);
+                    showStatus(t('clipboardCopyErr', {}, currentLang), true, 2400);
                 }
             });
 
@@ -553,12 +623,12 @@ document.addEventListener('DOMContentLoaded', () => {
             deleteBtn.type = 'button';
             deleteBtn.className = 'completed-action-btn completed-delete-btn';
             deleteBtn.innerHTML = `<span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/trash-2.svg')"></span>`;
-            deleteBtn.title = 'Listeden Kaldır';
+            deleteBtn.title = t('removeFromListTip', {}, currentLang);
             deleteBtn.addEventListener('click', () => {
                 chrome.runtime.sendMessage({ action: 'REMOVE_RECENT_COMPLETED_ITEM', id: item.id }, (res) => {
                     if (chrome.runtime.lastError || !res || !res.ok) return;
                     renderCompletedList(res.items || []);
-                    showStatus('Öğe listeden kaldırıldı.', false, 2000);
+                    showStatus(t('removedFromListToast', {}, currentLang), false, 2000);
                 });
             });
 
@@ -584,14 +654,14 @@ document.addEventListener('DOMContentLoaded', () => {
     function updateProfilesSortButton() {
         if (!profilesSortBtn) return;
         if (profilesSortMode === 'recent') {
-            profilesSortBtn.textContent = 'Son ↓';
-            profilesSortBtn.title = 'Sıralama: En son indirilen üstte (değiştirmek için tıklayın)';
+            profilesSortBtn.textContent = t('sortRecent', {}, currentLang);
+            profilesSortBtn.title = t('sortRecentTip', {}, currentLang);
         } else if (profilesSortMode === 'az') {
-            profilesSortBtn.textContent = 'A–Z';
-            profilesSortBtn.title = 'Sıralama: Alfabetik A–Z (değiştirmek için tıklayın)';
+            profilesSortBtn.textContent = t('sortAz', {}, currentLang);
+            profilesSortBtn.title = t('sortAzTip', {}, currentLang);
         } else {
-            profilesSortBtn.textContent = 'Sayı ↓';
-            profilesSortBtn.title = 'Sıralama: En çok indirilen üstte (değiştirmek için tıklayın)';
+            profilesSortBtn.textContent = t('sortCount', {}, currentLang);
+            profilesSortBtn.title = t('sortCountTip', {}, currentLang);
         }
     }
 
@@ -619,10 +689,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (profilesEmptyEl) {
             if (allProfiles.length === 0) {
-                profilesEmptyEl.textContent = 'Henüz indirilmiş profil yok.';
+                profilesEmptyEl.textContent = t('profilesEmpty', {}, currentLang);
                 profilesEmptyEl.classList.remove('hidden');
             } else if (filtered.length === 0) {
-                profilesEmptyEl.textContent = 'Aramayla eşleşen profil bulunamadı.';
+                profilesEmptyEl.textContent = t('profilesSearchNoMatch', {}, currentLang);
                 profilesEmptyEl.classList.remove('hidden');
             } else {
                 profilesEmptyEl.classList.add('hidden');
@@ -647,14 +717,14 @@ document.addEventListener('DOMContentLoaded', () => {
             nameEl.style.alignItems = 'center';
             nameEl.textContent = `@${username}`;
             nameEl.title = profile.completed
-                ? `@${username} · ${profile.count} dosya (tümü indirildi)`
-                : `@${username} · ${profile.count} dosya`;
+                ? t('profileFilesDoneTip', { user: username, count: profile.count }, currentLang)
+                : t('profileFilesTip', { user: username, count: profile.count }, currentLang);
 
             if (profile.completed) {
                 const checkIcon = document.createElement('span');
                 checkIcon.className = 'lucide-icon lucide-xs profile-done-check';
                 checkIcon.style.setProperty('--icon-url', "url('icons/lucide/check.svg')");
-                checkIcon.title = 'Profil tamamen indirildi';
+                checkIcon.title = t('profileFullyDownloadedTip', {}, currentLang);
                 nameEl.appendChild(checkIcon);
             }
 
@@ -667,13 +737,14 @@ document.addEventListener('DOMContentLoaded', () => {
             const countBadge = document.createElement('span');
             countBadge.className = 'profile-count-badge';
             countBadge.textContent = formatCompactCount(exactCount);
-            countBadge.title = `${exactCount.toLocaleString('tr-TR')} dosya indirildi`;
+            const numLocale = currentLang === 'tr' ? 'tr-TR' : 'en-US';
+            countBadge.title = t('profileFilesCountTip', { count: exactCount.toLocaleString(numLocale) }, currentLang);
 
             const openProfileBtn = document.createElement('button');
             openProfileBtn.type = 'button';
             openProfileBtn.className = 'completed-action-btn';
             openProfileBtn.innerHTML = `<span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/external-link.svg')"></span>`;
-            openProfileBtn.title = 'Profili Instagram\'da Aç';
+            openProfileBtn.title = t('openProfileInIgTip', {}, currentLang);
             openProfileBtn.addEventListener('click', () => {
                 chrome.tabs.create({ url: `https://www.instagram.com/${encodeURIComponent(username)}/` });
             });
@@ -682,14 +753,14 @@ document.addEventListener('DOMContentLoaded', () => {
             copyFolderBtn.type = 'button';
             copyFolderBtn.className = 'completed-action-btn';
             copyFolderBtn.innerHTML = `<span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/clipboard-copy.svg')"></span>`;
-            copyFolderBtn.title = 'Klasör Yolunu Kopyala';
+            copyFolderBtn.title = t('copyFolderPathTip', {}, currentLang);
             copyFolderBtn.addEventListener('click', async () => {
                 const copyPath = buildCopyableFolderPath(`Instagram_Downloader/${username}/_`);
                 try {
                     await navigator.clipboard.writeText(copyPath);
-                    showStatus(`Klasör yolu kopyalandı: ${copyPath}`, false, 2800);
+                    showStatus(t('pathCopiedToast', { path: copyPath }, currentLang), false, 2800);
                 } catch (_) {
-                    showStatus('Panoya kopyalanamadı!', true, 2400);
+                    showStatus(t('clipboardCopyErr', {}, currentLang), true, 2400);
                 }
             });
 
@@ -697,20 +768,20 @@ document.addEventListener('DOMContentLoaded', () => {
             deleteProfileBtn.type = 'button';
             deleteProfileBtn.className = 'completed-action-btn completed-delete-btn';
             deleteProfileBtn.innerHTML = `<span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/trash-2.svg')"></span>`;
-            deleteProfileBtn.title = 'Profil Geçmişini Sil';
+            deleteProfileBtn.title = t('deleteProfileHistoryTip', {}, currentLang);
             deleteProfileBtn.addEventListener('click', () => {
                 showConfirmModal(
-                    `@${username} profilinin indirme geçmişi (${exactCount.toLocaleString('tr-TR')} dosya) silinsin mi? Bu profilde tekrar indirme yapıldığında medyalar yeniden indirilir.`,
-                    'Evet, Sil',
+                    t('confirmDeleteProfile', { user: username, count: exactCount.toLocaleString(numLocale) }, currentLang),
+                    t('btnYesDelete', {}, currentLang),
                     () => {
                         chrome.runtime.sendMessage({ action: 'DELETE_PROFILE_HISTORY', username }, (res) => {
                             if (chrome.runtime.lastError || !res || !res.success) {
-                                showStatus('Profil geçmişi silinemedi!', true, 2600);
+                                showStatus(t('profileDeleteErr', {}, currentLang), true, 2600);
                                 return;
                             }
                             lastProfilesRenderKey = '';
                             refreshProfilesList();
-                            showStatus(`@${username} geçmişi silindi.`, false, 2400);
+                            showStatus(t('profileDeletedToast', { user: username }, currentLang), false, 2400);
                         });
                     }
                 );
@@ -765,8 +836,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const panelHydrateFallback = setTimeout(revealSidePanel, 350);
-    syncActiveTabContext();
-    refreshBulkBanner();
+    syncActiveTabContext(() => refreshBulkBanner());
 
     Promise.all([
         new Promise((resolve) => loadAndApplyTheme(resolve)),
@@ -835,11 +905,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (pauseBulkBtn) {
         pauseBulkBtn.addEventListener('click', () => {
             pauseBulkBtn.disabled = true;
-            const action = currentBulkPaused ? 'RESUME_PROFILE_BULK_DOWNLOAD' : 'PAUSE_PROFILE_BULK_DOWNLOAD';
+            const wasPaused = currentBulkPaused;
+            const action = wasPaused ? 'RESUME_PROFILE_BULK_DOWNLOAD' : 'PAUSE_PROFILE_BULK_DOWNLOAD';
             chrome.runtime.sendMessage({ action }, () => {
                 pauseBulkBtn.disabled = false;
-                showStatus(currentBulkPaused ? 'Devam ediliyor...' : 'Duraklatıldı (kaldığı yer kaydedildi)!', false, 2200);
-                setTimeout(refreshBulkBanner, 250);
+                showStatus(wasPaused ? t('toastResuming', {}, currentLang) : t('toastPausedSaved', {}, currentLang), false, 2200);
+                refreshBulkBanner();
             });
         });
     }
@@ -849,8 +920,8 @@ document.addEventListener('DOMContentLoaded', () => {
             stopBulkBtn.disabled = true;
             chrome.runtime.sendMessage({ action: 'STOP_PROFILE_BULK_DOWNLOAD' }, () => {
                 stopBulkBtn.disabled = false;
-                showStatus('Arka plan indirmesi iptal edildi!', false, 2200);
-                setTimeout(refreshBulkBanner, 400);
+                showStatus(t('toastBulkCanceled', {}, currentLang), false, 2200);
+                refreshBulkBanner();
             });
         });
     }
@@ -858,7 +929,7 @@ document.addEventListener('DOMContentLoaded', () => {
     carouselRadios.forEach((radio) => {
         radio.addEventListener('change', (e) => {
             chrome.storage.local.set({ carouselMode: e.target.value });
-            showStatus('Ayar kaydedildi!', false, 2000);
+            showStatus(t('statusSaved', {}, currentLang), false, 2000);
         });
     });
 
@@ -866,17 +937,17 @@ document.addEventListener('DOMContentLoaded', () => {
         clearCompletedBtn.addEventListener('click', () => {
             if (activeListTab === 'profiles') {
                 showConfirmModal(
-                    "Tüm indirme geçmişi silinecek. 'Tümünü İndir' dendiğinde daha önce indirilenler de en baştan indirilecek. Onaylıyor musunuz?",
-                    'Evet, Sil',
+                    t('confirmClearAllHistory', {}, currentLang),
+                    t('btnYesDelete', {}, currentLang),
                     () => {
                         chrome.runtime.sendMessage({ action: 'CLEAR_ALL_HISTORY' }, (res) => {
                             if (chrome.runtime.lastError || !res || !res.success) {
-                                showStatus('Geçmiş temizlenemedi!', true, 2600);
+                                showStatus(t('toastHistoryClearErr', {}, currentLang), true, 2600);
                                 return;
                             }
                             lastProfilesRenderKey = '';
                             refreshProfilesList();
-                            showStatus('Tüm indirme geçmişi temizlendi!', false, 2600);
+                            showStatus(t('toastHistoryCleared', {}, currentLang), false, 2600);
                         });
                     }
                 );
@@ -884,7 +955,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             chrome.runtime.sendMessage({ action: 'CLEAR_RECENT_COMPLETED' }, () => {
                 renderCompletedList([]);
-                showStatus('Tamamlandı listesi temizlendi!', false, 2000);
+                showStatus(t('toastCompletedCleared', {}, currentLang), false, 2000);
             });
         });
     }
@@ -948,9 +1019,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const supportDismissBtn = document.getElementById('support-dismiss-btn');
     const supportCtaBtn = document.getElementById('support-cta-btn');
 
-    const aboutSupportBtn = document.getElementById('about-support-btn');
+    const aboutSupportLink = document.getElementById('about-support-link');
     const aboutCheckUpdateBtn = document.getElementById('about-check-update-btn');
     const aboutGithubBtn = document.getElementById('about-github-btn');
+    const aboutWebsiteBtn = document.getElementById('about-website-btn');
     const aboutUpdateStatus = document.getElementById('about-update-status');
 
     let latestUpdateInfo = null;
@@ -964,18 +1036,17 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         if (updateAlertText) {
-            updateAlertText.innerHTML = `Yeni sürüm hazır: <b>v${info.latestVersion}</b> (mevcut: v${info.currentVersion})`;
+            updateAlertText.innerHTML = t('updateAvailable', { latest: info.latestVersion, current: info.currentVersion }, currentLang);
         }
         updateAlertBanner.classList.remove('hidden');
     }
 
     async function initUpdateAndSupportUI() {
-        // 1. Güncelleme kontrolü (Chrome Web Store dışı kurulumlarda)
         try {
             if (isStoreManagedExtension()) {
                 if (aboutCheckUpdateBtn) aboutCheckUpdateBtn.classList.add('hidden');
                 if (aboutUpdateStatus) {
-                    aboutUpdateStatus.textContent = 'Chrome Web Store ile otomatik güncellenir.';
+                    aboutUpdateStatus.textContent = t('aboutStoreManaged', {}, currentLang);
                 }
             } else {
                 const cached = await getCachedUpdateInfo();
@@ -984,18 +1055,16 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         } catch (_) {}
 
-        // 2. Güncelleme sonrası "Yeni sürüme güncellendi" bildirimi
         try {
             const wn = await getWhatsNewInfo();
             if (wn && whatsnewBanner) {
                 if (whatsnewText) {
-                    whatsnewText.innerHTML = `IG Downloader Pro <b>v${wn.version}</b> sürümüne güncellendi!`;
+                    whatsnewText.innerHTML = t('whatsNewText', { version: wn.version }, currentLang);
                 }
                 whatsnewBanner.classList.remove('hidden');
             }
         } catch (_) {}
 
-        // 3. Nazik Buy Me a Coffee kilometre taşı hatırlatıcısı (100, 500, 1500, ...)
         try {
             chrome.runtime.sendMessage({ action: 'GET_HISTORY_STATS' }, async (res) => {
                 if (chrome.runtime.lastError || !res || !res.success) return;
@@ -1004,7 +1073,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!reminder || !reminder.needed || !supportBanner) return;
                 activeSupportMilestone = reminder.milestone;
                 if (supportText) {
-                    supportText.innerHTML = `<b>${total.toLocaleString('tr-TR')}</b> medya indirdiniz! IG Downloader Pro tamamen ücretsizdir. Geliştirmeye bir kahve ile destek olmak ister misiniz?`;
+                    const locale = currentLang === 'tr' ? 'tr-TR' : 'en-US';
+                    supportText.innerHTML = t('supportMilestoneText', { count: total.toLocaleString(locale) }, currentLang);
                 }
                 supportBanner.classList.remove('hidden');
             });
@@ -1058,8 +1128,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    if (aboutSupportBtn) {
-        aboutSupportBtn.addEventListener('click', () => {
+    if (aboutSupportLink) {
+        aboutSupportLink.addEventListener('click', (e) => {
+            e.preventDefault();
             chrome.tabs.create({ url: SUPPORT_URL });
         });
     }
@@ -1070,21 +1141,27 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    if (aboutWebsiteBtn) {
+        aboutWebsiteBtn.addEventListener('click', () => {
+            chrome.tabs.create({ url: WEBSITE_URL });
+        });
+    }
+
     if (aboutCheckUpdateBtn) {
         aboutCheckUpdateBtn.addEventListener('click', async () => {
             if (isStoreManagedExtension()) return;
             aboutCheckUpdateBtn.disabled = true;
-            if (aboutUpdateStatus) aboutUpdateStatus.textContent = 'Kontrol ediliyor...';
+            if (aboutUpdateStatus) aboutUpdateStatus.textContent = t('aboutChecking', {}, currentLang);
             const info = await checkForUpdates({ force: true });
             aboutCheckUpdateBtn.disabled = false;
             renderUpdateBanner(info);
             if (aboutUpdateStatus) {
                 if (info.error) {
-                    aboutUpdateStatus.textContent = `Kontrol başarısız: ${info.error}`;
+                    aboutUpdateStatus.textContent = t('aboutCheckFailed', { err: info.error }, currentLang);
                 } else if (info.isNewer) {
-                    aboutUpdateStatus.textContent = `Yeni sürüm bulundu: v${info.latestVersion}!`;
+                    aboutUpdateStatus.textContent = t('aboutUpdateFound', { v: info.latestVersion }, currentLang);
                 } else {
-                    aboutUpdateStatus.textContent = `En güncel sürümü kullanıyorsunuz (v${info.currentVersion}).`;
+                    aboutUpdateStatus.textContent = t('aboutUpToDate', { v: info.currentVersion }, currentLang);
                 }
             }
         });

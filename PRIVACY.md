@@ -33,8 +33,9 @@ No analytics, telemetry, ads, or external developer servers are contacted.
 - **`sidePanel`:** Displays the live download queue, status, and recent downloads in Chrome's native Side Panel.
 
 ## 5. Third-Party Links
-IG Downloader Pro may include optional links to [Buy Me a Coffee](https://buymeacoffee.com/bulentbengi) for users who voluntarily choose to support development. Visiting external websites is governed by their respective privacy policies.
+IG Downloader Pro includes optional links to the developer's website ([bulentbt5.github.io](https://bulentbt5.github.io/)) and [Buy Me a Coffee](https://buymeacoffee.com/bulentbengi) for users who voluntarily choose to view other projects or support development. Visiting external websites is governed by their respective privacy policies.
 
 ## 6. Contact
-If you have any questions about this Privacy Policy, you may open an issue on the public repository:
-https://github.com/BulentBt5/IG-Downloader-Pro/issues
+If you have any questions about this Privacy Policy, you may open an issue on the public repository or visit the developer's website:
+- GitHub Issues: https://github.com/BulentBt5/IG-Downloader-Pro/issues
+- Website: https://bulentbt5.github.io/

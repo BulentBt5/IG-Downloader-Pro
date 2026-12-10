@@ -35,14 +35,14 @@
             </h2>
             <div class="header-glow"></div>
             <div class="header-actions">
-                <button id="open-settings-btn" class="icon-btn settings-icon-btn" type="button" title="Ayarlar (Yeni Sekmede Aç)" aria-label="Ayarlar">
+                <button id="open-settings-btn" class="icon-btn settings-icon-btn" type="button" data-i18n-title="tipOpenSettings" title="Ayarlar (Yeni Sekmede Aç)" aria-label="Settings">
                     <span class="lucide-icon lucide-lg" style="--icon-url: url('icons/lucide/settings.svg')"></span>
                     <span id="settings-header-dot" class="header-alert-dot hidden"></span>
                 </button>
-                <button id="guide-btn" class="icon-btn" type="button" title="Kullanım Kılavuzu &amp; Önemli Kurallar" aria-label="Kullanım Kılavuzu">
+                <button id="guide-btn" class="icon-btn" type="button" data-i18n-title="tipGuide" title="Kullanım Kılavuzu &amp; Önemli Kurallar" aria-label="User Guide">
                     <span class="lucide-icon lucide-lg" style="--icon-url: url('icons/lucide/book-open.svg')"></span>
                 </button>
-                <button id="about-btn" class="icon-btn" type="button" title="Hakkında &amp; Sürüm Bilgisi" aria-label="Hakkında">
+                <button id="about-btn" class="icon-btn" type="button" data-i18n-title="tipAbout" title="Hakkında &amp; Sürüm Bilgisi" aria-label="About">
                     <span class="lucide-icon lucide-lg" style="--icon-url: url('icons/lucide/help-circle.svg')"></span>
                 </button>
             </div>
@@ -53,10 +53,10 @@
                 <div class="alert-card-head">
                     <span class="lucide-icon lucide-md icon-update" style="--icon-url: url('icons/lucide/refresh-cw.svg'); margin-top: 1px;"></span>
                     <span id="update-alert-text" class="alert-card-text">Yeni sürüm mevcut!</span>
-                    <button id="update-dismiss-btn" class="alert-dismiss-btn" type="button" title="Bu sürümü gizle">&times;</button>
+                    <button id="update-dismiss-btn" class="alert-dismiss-btn" type="button" data-i18n-title="updateDismissTip" title="Bu sürümü gizle">&times;</button>
                 </div>
                 <div class="alert-card-actions single-center">
-                    <button id="update-download-btn" class="btn-alert-info" type="button">Güncellemeyi İndir</button>
+                    <button id="update-download-btn" class="btn-alert-info" type="button" data-i18n="updateDownloadBtn">Güncellemeyi İndir</button>
                 </div>
             </div>
 
@@ -64,32 +64,35 @@
                 <div class="alert-card-head">
                     <span class="lucide-icon lucide-md icon-success" style="--icon-url: url('icons/lucide/check.svg'); margin-top: 1px;"></span>
                     <span id="whatsnew-text" class="alert-card-text">Yeni sürüme güncellendi!</span>
-                    <button id="whatsnew-dismiss-btn" class="alert-dismiss-btn" type="button" title="Kapat">&times;</button>
+                    <button id="whatsnew-dismiss-btn" class="alert-dismiss-btn" type="button" data-i18n-title="btnClose" title="Kapat">&times;</button>
                 </div>
                 <div class="alert-card-actions single-center">
-                    <button id="whatsnew-notes-btn" class="btn-alert-secondary" type="button">Sürüm Notlarını Gör</button>
+                    <button id="whatsnew-notes-btn" class="btn-alert-secondary" type="button" data-i18n="whatsNewBtn">Sürüm Notlarını Gör</button>
                 </div>
             </div>
 
             <div id="support-milestone-banner" class="alert-card alert-support hidden">
                 <div class="alert-card-head">
-                    <span class="support-coffee-emoji" aria-hidden="true">&#9749;</span>
+                    <span class="lucide-icon lucide-md coffee-icon" style="--icon-url: url('icons/lucide/coffee.svg'); margin-top: 1px;" aria-hidden="true"></span>
                     <span id="support-milestone-text" class="alert-card-text">IG Downloader Pro tamamen ücretsizdir. Geliştirmeye destek olmak ister misiniz?</span>
-                    <button id="support-dismiss-btn" class="alert-dismiss-btn" type="button" title="Şimdi değil">&times;</button>
+                    <button id="support-dismiss-btn" class="alert-dismiss-btn" type="button" data-i18n-title="supportNotNowTip" title="Şimdi değil">&times;</button>
                 </div>
                 <div class="alert-card-actions single-center">
-                    <button id="support-cta-btn" class="btn-coffee" type="button">&#9749; Buy Me a Coffee</button>
+                    <button id="support-cta-btn" class="btn-coffee" type="button">
+                        <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/coffee.svg')" aria-hidden="true"></span>
+                        <span data-i18n="supportCtaBtn">Buy Me a Coffee</span>
+                    </button>
                 </div>
             </div>
 
             <div id="folder-alert-banner" class="alert-card alert-warn hidden">
                 <div class="alert-card-head">
                     <span class="lucide-icon lucide-md icon-warn" style="--icon-url: url('icons/lucide/alert-triangle.svg'); margin-top: 1px;"></span>
-                    <span id="folder-alert-text" class="alert-card-text">Hedef klasör izni yenilenmeli.</span>
+                    <span id="folder-alert-text" class="alert-card-text" data-i18n="folderAlertDefault">Hedef klasör izni yenilenmeli.</span>
                 </div>
                 <div class="alert-card-actions single-center">
-                    <button id="alert-primary-btn" class="btn-alert-primary" type="button" title="Ayarlar sekmesini açıp klasör iznini yenileyin veya klasör seçin">
-                        <span id="alert-primary-label" class="casio-label casio-blink">Ayarlar'da Çöz</span>
+                    <button id="alert-primary-btn" class="btn-alert-primary" type="button">
+                        <span id="alert-primary-label" class="casio-label casio-blink" data-i18n="folderAlertFixBtn">Ayarlar'da Çöz</span>
                     </button>
                 </div>
             </div>
@@ -97,11 +100,11 @@
             <div id="conflict-alert-banner" class="alert-card alert-info hidden">
                 <div class="alert-card-head">
                     <span class="lucide-icon lucide-md icon-info" style="--icon-url: url('icons/lucide/shield-alert.svg'); margin-top: 1px;"></span>
-                    <span class="alert-card-text">Başka bir eklenti IG Downloader klasör yolunu ezdi. Çakışmasız indirme için <b>Doğrudan Klasöre Yaz</b> modunu açın.</span>
-                    <button id="conflict-dismiss-btn" class="alert-dismiss-btn" type="button" title="Uyarıyı Kapat">&times;</button>
+                    <span class="alert-card-text" data-i18n-html="conflictAlertHtml">Başka bir eklenti IG Downloader klasör yolunu ezdi. Çakışmasız indirme için <b>Doğrudan Klasöre Yaz</b> modunu açın.</span>
+                    <button id="conflict-dismiss-btn" class="alert-dismiss-btn" type="button" data-i18n-title="btnClose" title="Uyarıyı Kapat">&times;</button>
                 </div>
                 <div class="alert-card-actions single-center">
-                    <button id="conflict-enable-direct-btn" class="btn-alert-info" type="button" title="Ayarlar sekmesinde Doğrudan Klasöre Yaz modunu açın">Ayarlar'da Aç</button>
+                    <button id="conflict-enable-direct-btn" class="btn-alert-info" type="button" data-i18n="conflictOpenInSettings">Ayarlar'da Aç</button>
                 </div>
             </div>
 
@@ -112,12 +115,12 @@
                         <div id="bulk-banner-sub" class="bulk-banner-sub">Arka planda aktif</div>
                     </div>
                     <div class="bulk-banner-actions">
-                        <button id="pause-bulk-btn" class="bulk-pause-btn" title="Duraklat / Kaldığı yerden devam et">Duraklat</button>
-                        <button id="stop-bulk-btn" class="bulk-stop-btn" title="Arka plandaki toplu indirmeyi ve kuyruğu iptal et">İptal</button>
+                        <button id="pause-bulk-btn" class="bulk-pause-btn" data-i18n="btnPause">Pause</button>
+                        <button id="stop-bulk-btn" class="bulk-stop-btn" data-i18n="btnCancel">Cancel</button>
                     </div>
                 </div>
                 <div id="bulk-queue-row" class="bulk-queue-row hidden">
-                    <span class="bulk-queue-label">Sırada:</span>
+                    <span class="bulk-queue-label" data-i18n="bulkQueueLabel">Queued:</span>
                     <div id="bulk-queue-chips" class="bulk-queue-chips"></div>
                 </div>
             </div>
@@ -129,10 +132,10 @@
                     </span>
                     <div class="quick-folder-meta">
                         <div class="quick-folder-title">
-                            <span class="quick-folder-prefix">Konum:</span>
-                            <b id="quick-folder-title">İndirilenler / Instagram_Downloader</b>
+                            <span class="quick-folder-prefix" data-i18n="locationPrefix">Location:</span>
+                            <b id="quick-folder-title">Downloads / Instagram_Downloader</b>
                         </div>
-                        <div id="quick-folder-sub" class="quick-folder-sub">Standart Mod</div>
+                        <div id="quick-folder-sub" class="quick-folder-sub" data-i18n="standardModeLabel">Standard Mode</div>
                     </div>
                 </div>
                 <span id="quick-folder-status-icon" class="quick-status-indicator is-ok" title="İndirme konumu hazır" aria-hidden="true">
@@ -142,18 +145,18 @@
 
             <div class="settings-group">
                 <div class="settings-header">
-                    <span class="settings-title">Çoklu (Carousel) Gönderi Modu</span>
+                    <span class="settings-title" data-i18n="carouselSectionTitle">Çoklu (Carousel) Gönderi Modu</span>
                 </div>
                 <div class="cards-grid">
-                    <label class="mode-card" title="Kaydırmalı (carousel) gönderilerdeki tüm içerikleri tek bir butona basarak sırayla indirir">
+                    <label class="mode-card">
                         <input type="radio" name="carouselMode" value="all">
                         <div class="card-content">
                             <div class="card-icon">
                                 <span class="lucide-icon lucide-xl" style="--icon-url: url('icons/lucide/layers.svg')"></span>
                             </div>
                             <div class="card-info">
-                                <div class="card-title">Toplu İndir</div>
-                                <div class="card-desc">Tüm slaytları tek tıkla indir.</div>
+                                <div class="card-title" data-i18n="carouselAllTitle">Toplu İndir</div>
+                                <div class="card-desc" data-i18n="carouselAllDesc">Tüm slaytları tek tıkla indir.</div>
                             </div>
                             <div class="card-check">
                                 <span class="lucide-icon lucide-lg" style="--icon-url: url('icons/lucide/check.svg')"></span>
@@ -161,15 +164,15 @@
                         </div>
                     </label>
                     
-                    <label class="mode-card" title="Kaydırmalı (carousel) gönderilerde sadece o an gördüğünüz fotoğraf veya videoyu indirir">
+                    <label class="mode-card">
                         <input type="radio" name="carouselMode" value="single" checked>
                         <div class="card-content">
                             <div class="card-icon">
                                 <span class="lucide-icon lucide-xl" style="--icon-url: url('icons/lucide/image.svg')"></span>
                             </div>
                             <div class="card-info">
-                                <div class="card-title">Tek Tek İndir</div>
-                                <div class="card-desc">Sadece ekrandakini indir.</div>
+                                <div class="card-title" data-i18n="carouselSingleTitle">Tek Tek İndir</div>
+                                <div class="card-desc" data-i18n="carouselSingleDesc">Sadece ekrandakini indir.</div>
                             </div>
                             <div class="card-check">
                                 <span class="lucide-icon lucide-lg" style="--icon-url: url('icons/lucide/check.svg')"></span>
@@ -183,18 +186,18 @@
                 <div class="settings-header list-tabs-header">
                     <div class="list-tabs" role="tablist">
                         <span id="list-tabs-glider" class="list-tabs-glider" aria-hidden="true"></span>
-                        <button id="list-tab-completed" class="list-tab-btn active" type="button" role="tab" aria-selected="true" title="Son indirilen dosyalar">
-                            Tamamlandı (<span id="completed-count">0</span>)
+                        <button id="list-tab-completed" class="list-tab-btn active" type="button" role="tab" aria-selected="true">
+                            <span data-i18n="tabCompleted">Tamamlandı</span> (<span id="completed-count">0</span>)
                         </button>
-                        <button id="list-tab-profiles" class="list-tab-btn" type="button" role="tab" aria-selected="false" title="İndirme yapılan tüm profiller ve dosya sayıları">
-                            Profiller (<span id="profiles-count">0</span>)
+                        <button id="list-tab-profiles" class="list-tab-btn" type="button" role="tab" aria-selected="false">
+                            <span data-i18n="tabProfiles">Profiller</span> (<span id="profiles-count">0</span>)
                         </button>
                     </div>
-                    <button id="clear-completed-btn" class="link-btn hidden" type="button" title="Tamamlandı listesini temizle">Temizle</button>
+                    <button id="clear-completed-btn" class="link-btn hidden" type="button" data-i18n="btnClear">Temizle</button>
                 </div>
 
                 <div id="completed-pane" class="list-pane active">
-                    <div id="completed-empty" class="completed-empty">
+                    <div id="completed-empty" class="completed-empty" data-i18n-html="completedEmptyHtml">
                         Henüz indirilen dosya yok. Instagram gönderilerindeki <b>İndir</b> veya profildeki <b>Tümünü İndir</b> butonunu kullanın.
                     </div>
                     <div id="completed-list" class="completed-list"></div>
@@ -202,10 +205,10 @@
 
                 <div id="profiles-pane" class="list-pane hidden">
                     <div id="profiles-toolbar" class="profiles-toolbar hidden">
-                        <input type="text" id="profiles-search-input" class="profiles-search-input hidden" placeholder="@profil ara..." autocomplete="off">
-                        <button id="profiles-sort-btn" class="profiles-sort-btn" type="button" title="Profilleri sırala (Dosya Sayısı / En Son İndirilen / A-Z)">Sayı ↓</button>
+                        <input type="text" id="profiles-search-input" class="profiles-search-input hidden" data-i18n-placeholder="profilesSearchPlaceholder" placeholder="@profil ara..." autocomplete="off">
+                        <button id="profiles-sort-btn" class="profiles-sort-btn" type="button">Sayı ↓</button>
                     </div>
-                    <div id="profiles-empty" class="completed-empty">
+                    <div id="profiles-empty" class="completed-empty" data-i18n="profilesEmpty">
                         Henüz indirilmiş profil yok.
                     </div>
                     <div id="profiles-list" class="completed-list"></div>
@@ -213,7 +216,7 @@
 
                 <div class="history-info-note">
                     <span class="lucide-icon lucide-xs history-info-icon" style="--icon-url: url('icons/lucide/lightbulb.svg')"></span>
-                    <span>
+                    <span data-i18n-html="historyInfoNoteHtml">
                         Buradan silinen veya temizlenen kayıtlar <b>diskteki dosyalarınızı silmez</b>; yalnızca tarayıcıdaki takip geçmişinden kaldırır ve yedek takip (<code>.json</code>) dosyalarına dokunmaz.
                     </span>
                 </div>
@@ -228,9 +231,9 @@
             <div class="guide-header">
                 <div class="guide-header-title">
                     <span class="lucide-icon lucide-md" style="--icon-url: url('icons/lucide/book-open.svg'); color: var(--brand-color);"></span>
-                    <span>Kullanım Kılavuzu</span>
+                    <span data-i18n="guideTitle">Kullanım Kılavuzu</span>
                 </div>
-                <button id="close-guide" class="close-btn" aria-label="Kapat">&times;</button>
+                <button id="close-guide" class="close-btn" aria-label="Close">&times;</button>
             </div>
             <div class="guide-body">
                 <div class="guide-item highlight">
@@ -238,8 +241,8 @@
                         <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/folder.svg')"></span>
                     </div>
                     <div class="guide-text">
-                        <div class="guide-title">Doğrudan Klasöre Yaz &amp; Kalıcı İzin <span class="guide-badge">Önemli</span></div>
-                        <p><b>Ayarlar</b> sekmesinden <b>Doğrudan Klasöre Yaz</b> modunu seçip <b>Gözat</b> ile klasörünüzü belirleyin (diğer eklentiler ve IDM ile sıfır çakışma). Chrome ilk seferde 2 butonlu (<b>İzin ver</b>), bir sonraki oturum/yenilemede <b>İzni Yenile</b> deyince 3 seçenekli pencere açar; burada <b>Her ziyarette izin ver</b> seçtiğinizde izin kalıcı olur ve bir daha sormaz.</p>
+                        <div class="guide-title"><span data-i18n="guideItem1Title">Doğrudan Klasöre Yaz &amp; Kalıcı İzin</span> <span class="guide-badge" data-i18n="guideImportantBadge">Önemli</span></div>
+                        <p data-i18n-html="guideItem1BodyHtml"><b>Ayarlar</b> sekmesinden <b>Doğrudan Klasöre Yaz</b> modunu seçip <b>Gözat</b> ile klasörünüzü belirleyin.</p>
                     </div>
                 </div>
 
@@ -248,8 +251,8 @@
                         <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/shield-alert.svg')"></span>
                     </div>
                     <div class="guide-text">
-                        <div class="guide-title">Güncelleme, Kaldır-Yükle &amp; Yanlışlıkla "İzin Verme"</div>
-                        <p>Eklenti güncellendiğinde, kaldırılıp yeniden yüklendiğinde veya klasör taşındığında Chrome güvenliği izni sıfırlayabilir; ikonda kırmızı ünlem rozeti çıkar ve indirme yanlış yere yazılmadan duraklatılır. Yanlışlıkla <b>İzin Verme</b> seçtiyseniz <b>Ayarlar → Chrome İzin Listesi</b> (<button id="guide-open-fs-btn" class="guide-code-link" type="button" title="Chrome Dosya Düzenleme izinlerini yeni sekmede aç">chrome://settings/content/filesystem</button>) sayfasında <i>İzin verilmeyenler</i> listesinden eklentiyi silip tekrar <b>İzni Yenile</b> / <b>Gözat</b> yapın.</p>
+                        <div class="guide-title" data-i18n="guideItem2Title">Güncelleme, Kaldır-Yükle &amp; Yanlışlıkla "İzin Verme"</div>
+                        <p data-i18n-html="guideItem2BodyHtml">Eklenti güncellendiğinde Chrome güvenliği izni sıfırlayabilir.</p>
                     </div>
                 </div>
 
@@ -258,8 +261,8 @@
                         <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/file-down.svg')"></span>
                     </div>
                     <div class="guide-text">
-                        <div class="guide-title">Format Sonrası Geri Yükleme</div>
-                        <p>Format veya temiz kurulum sonrası <b>Ayarlar → Yedekten Yükle</b> deyip klasördeki <code>_ig_downloader_history.json</code> dosyasını <b>1 kez</b> seçmeniz yeterlidir; tüm indirme geçmişi ve kaldığı sayfa imleçleri geri yüklenir.</p>
+                        <div class="guide-title" data-i18n="guideItem3Title">Format Sonrası Geri Yükleme</div>
+                        <p data-i18n-html="guideItem3BodyHtml">Format sonrası <code>_ig_downloader_history.json</code> dosyasını geri yükleyin.</p>
                     </div>
                 </div>
 
@@ -268,8 +271,8 @@
                         <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/refresh-cw.svg')"></span>
                     </div>
                     <div class="guide-text">
-                        <div class="guide-title">Akıllı Devam &amp; Yalnızca Yeniler</div>
-                        <p>Yarım kalan büyük profillerde önce <b>1. sayfadaki yeni gönderiler</b> indirilir, ardından kaldığı sayfadan devam edilir. Tamamlanmış profillerde eskiler atlanır, yalnızca yeni eklenenler indirilir.</p>
+                        <div class="guide-title" data-i18n="guideItem4Title">Akıllı Devam &amp; Yalnızca Yeniler</div>
+                        <p data-i18n-html="guideItem4BodyHtml">Yarım kalan profillerde kaldığı yerden devam edilir.</p>
                     </div>
                 </div>
 
@@ -278,8 +281,8 @@
                         <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/pause.svg')"></span>
                     </div>
                     <div class="guide-text">
-                        <div class="guide-title">Arka Plan, Kuyruk &amp; Hız Profilleri</div>
-                        <p>Profil ve Kayıtlı Koleksiyon indirmeleri başka sekmeye geçseniz bile sürer; bir profil inerken başka bir profilde <b>Tümünü İndir</b> derseniz <b>otomatik sıraya eklenir</b> ve bitince masaüstü bildirimi gelir. <b>Ayarlar</b>'dan <i>Hızlı / Dengeli / Güvenli</i> hız profilini seçebilirsiniz.</p>
+                        <div class="guide-title" data-i18n="guideItem5Title">Arka Plan, Kuyruk &amp; Hız Profilleri</div>
+                        <p data-i18n-html="guideItem5BodyHtml">Profil ve Koleksiyon indirmeleri arka planda sürer.</p>
                     </div>
                 </div>
 
@@ -288,8 +291,8 @@
                         <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/shield-alert.svg')"></span>
                     </div>
                     <div class="guide-text">
-                        <div class="guide-title">Akıllı Yedek Koruması &amp; Disk Eşitleme</div>
-                        <p>Geçmiş yanlışlıkla silinirse otomatik yedekleme eski büyük yedeği ezmez; önemli değişikliklerde son <b>5 tarihli kopya</b> <code>_backups</code> klasöründe saklanır. Doğrudan Mod'da diskte zaten var olan dosyalar tekrar indirilmez ve <b>Ayarlar → Klasörü Tara</b> ile diskten geçmiş yeniden inşa edilebilir.</p>
+                        <div class="guide-title" data-i18n="guideItem6Title">Akıllı Yedek Koruması &amp; Disk Eşitleme</div>
+                        <p data-i18n-html="guideItem6BodyHtml">Son 5 tarihli kopya <code>_backups</code> klasöründe saklanır.</p>
                     </div>
                 </div>
             </div>
@@ -302,19 +305,25 @@
             <h3 class="brand-title" style="margin-bottom: 8px; display: flex; align-items: flex-start; justify-content: center;">
                 IG Downloader<sup style="font-size: 9px; color: var(--brand-color); margin-left: 2px; font-weight: 800; letter-spacing: 0.5px;">PRO</sup>
             </h3>
-            <p style="font-size: 13px; font-weight: 500; margin-bottom: 12px;">Sürüm <span id="app-version">1.0.0</span></p>
-            <p style="font-size: 12px; line-height: 1.5; color: var(--text-muted); margin-bottom: 14px;">
+            <p style="font-size: 13px; font-weight: 500; margin-bottom: 12px;"><span data-i18n="aboutVersionPrefix">Version</span> <span id="app-version">2.4.0</span></p>
+            <p style="font-size: 12px; line-height: 1.5; color: var(--text-muted); margin-bottom: 14px;" data-i18n="aboutDesc">
                 Instagram'dan fotoğraf, video ve kaydırmalı (carousel) gönderileri indirmenizi sağlayan ücretsiz ve açık kaynaklı Chrome uzantısı.
             </p>
             <div class="about-actions">
-                <button id="about-support-btn" class="btn-coffee" type="button">&#9749; Buy Me a Coffee ile Destek Ol</button>
                 <div class="about-secondary-row">
-                    <button id="about-check-update-btn" class="btn-secondary" type="button">Güncelleme Kontrol Et</button>
-                    <button id="about-github-btn" class="btn-secondary" type="button">GitHub</button>
+                    <button id="about-check-update-btn" class="btn-secondary" type="button" data-i18n="aboutCheckUpdateBtn" title="Güncellemeleri Kontrol Et">Güncelle</button>
+                    <button id="about-github-btn" class="btn-secondary" type="button" data-i18n="aboutGithubBtn">GitHub</button>
+                    <button id="about-website-btn" class="btn-secondary" type="button" data-i18n="aboutWebsiteBtn">Web Sitesi</button>
                 </div>
                 <div id="about-update-status" class="about-update-status"></div>
             </div>
-            <p style="font-size: 10px; color: var(--text-muted); opacity: 0.6; margin-top: 12px;">© 2026</p>
+            <div class="about-coffee-wrap">
+                <a id="about-support-link" class="coffee-link" href="#">
+                    <span class="lucide-icon lucide-sm coffee-icon" style="--icon-url: url('icons/lucide/coffee.svg')" aria-hidden="true"></span>
+                    <span class="coffee-link-text" data-i18n="aboutSupportLink">Bir kahve ısmarlayarak destek ol</span>
+                </a>
+            </div>
+            <p style="font-size: 10px; color: var(--text-muted); opacity: 0.6; margin-top: 8px;">© 2026</p>
         </div>
     </div>
 
