@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IG Downloader Pro — Tanılama Konsolu</title>
+    <script src="theme-init.js"></script>
+    <link rel="stylesheet" href="popup.css">
+    <style>
+        html:has(body.is-debug-page) {
+            scrollbar-gutter: stable;
+        }
+        body.is-debug-page {
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 22px 16px 36px;
+        }
+        .debug-shell {
+            width: 100%;
+            max-width: 920px;
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: var(--shadow-md);
+            opacity: 0;
+            transition: opacity 0.14s ease;
+        }
+        body.is-debug-page.is-hydrated .debug-shell {
+            opacity: 1;
+        }
+        .debug-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 18px;
+            border-bottom: 1px solid var(--border-color);
+            background-color: var(--card-bg);
+            flex-wrap: wrap;
+        }
+        .debug-header-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .debug-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .debug-content {
+            padding: 16px 18px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .debug-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+        @media (max-width: 640px) {
+            .debug-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .debug-brand-btn {
+            background: transparent;
+            border: none;
+            padding: 2px 4px;
+            margin: -2px -4px;
+            border-radius: 7px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            transition: opacity 0.15s ease;
+        }
+        .debug-brand-btn:hover {
+            opacity: 0.85;
+        }
+        .diag-kv {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            font-size: 11.5px;
+            padding: 3px 0;
+            border-bottom: 1px dashed var(--border-color);
+        }
+        .diag-kv:last-child {
+            border-bottom: none;
+        }
+        .diag-k {
+            color: var(--text-muted);
+        }
+        .diag-v {
+            color: var(--text-color);
+            font-weight: 600;
+            text-align: right;
+            word-break: break-word;
+        }
+        .diag-v.ok { color: #22c55e; }
+        .diag-v.warn { color: #f59e0b; }
+        .diag-v.err { color: var(--danger-color); }
+        .diag-card-foot {
+            margin-top: 8px;
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .diag-search-box {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            width: 100%;
+            box-sizing: border-box;
+            padding: 3px 4px 3px 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-color);
+            transition: border-color 0.15s ease;
+        }
+        .diag-search-box:focus-within {
+            border-color: var(--brand-color);
+        }
+        .diag-search-box .diag-input {
+            flex: 1;
+            width: 100%;
+            min-width: 0;
+            border: none;
+            background: transparent;
+            padding: 4px 4px 4px 0;
+            border-radius: 0;
+        }
+        .diag-input {
+            flex: 1;
+            width: 100%;
+            min-width: 0;
+            box-sizing: border-box;
+            padding: 6px 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: inherit;
+            font-size: 12px;
+            outline: none;
+        }
+        .diag-input:focus {
+            border-color: var(--brand-color);
+        }
+        .diag-input-clear {
+            flex-shrink: 0;
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 17px;
+            line-height: 1;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.15s ease, background-color 0.15s ease;
+        }
+        .diag-input-clear:hover {
+            color: var(--text-color);
+            background-color: var(--hover-bg);
+        }
+        .diag-inspect-inline-btn {
+            flex-shrink: 0;
+            padding: 4px 11px;
+            border-radius: 6px;
+        }
+        .diag-input-clear.hidden,
+        .diag-inspect-panel.hidden {
+            display: none;
+        }
+        .diag-inspect-panel {
+            margin-top: 8px;
+            border-radius: 8px;
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+        }
+        .diag-inspect-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 5px 10px;
+            border-bottom: 1px solid var(--border-color);
+            background-color: var(--card-bg);
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+        .diag-pre {
+            margin: 0;
+            padding: 10px;
+            background-color: transparent;
+            border: none;
+            color: var(--text-color);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 11px;
+            line-height: 1.45;
+            max-height: 220px;
+            overflow: auto;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .log-filters {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .log-chip {
+            padding: 4px 9px;
+            border-radius: 999px;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-color);
+            color: var(--text-muted);
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .log-chip:hover {
+            color: var(--text-color);
+            background-color: var(--hover-bg);
+            border-color: var(--hover-border);
+        }
+        .log-chip.active {
+            background-color: var(--active-bg);
+            border-color: var(--brand-color);
+            color: var(--brand-color);
+        }
+        .log-list {
+            margin-top: 8px;
+            max-height: 360px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 11px;
+        }
+        .log-row {
+            padding: 6px 8px;
+            border-radius: 7px;
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        .log-row-head {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .log-lvl {
+            padding: 1px 5px;
+            border-radius: 4px;
+            font-size: 9.5px;
+            font-weight: 700;
+        }
+        .log-lvl.info { background: rgba(59, 130, 246, 0.15); color: #60a5fa; }
+        .log-lvl.warn { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+        .log-lvl.error { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+        .log-time { color: var(--text-muted); font-size: 10.5px; }
+        .log-cat { color: var(--brand-color); font-weight: 700; }
+        .log-evt { color: var(--text-color); font-weight: 600; }
+        .log-details { color: var(--text-muted); font-size: 10.5px; word-break: break-word; }
+    </style>
+</head>
+<body class="is-debug-page">
+    <div class="debug-shell">
+        <div class="debug-header">
+            <div class="debug-header-left">
+                <button id="debug-back-to-settings" class="debug-brand-btn" type="button" title="Ayarlar sayfasına geri dön">
+                    <h2 class="brand-title" style="font-size: 16px;">
+                        IG Downloader<sup style="font-size: 10px; color: var(--brand-color); margin-left: 3px; font-weight: 800; position: relative; top: -4px;">PRO</sup>
+                        <span class="settings-subtitle">· Tanılama Konsolu</span>
+                    </h2>
+                </button>
+                <span id="debug-version-pill" class="stats-badge">v2.1.0</span>
+            </div>
+            <div class="debug-actions">
+                <button id="diag-refresh-btn" class="btn-secondary" type="button">
+                    <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/refresh-cw.svg')"></span>
+                    <span>Yenile</span>
+                </button>
+                <button id="diag-copy-btn" class="btn-secondary" type="button">
+                    <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/clipboard-copy.svg')"></span>
+                    <span>Özeti Kopyala</span>
+                </button>
+                <button id="diag-export-btn" class="btn-secondary" type="button">
+                    <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/file-down.svg')"></span>
+                    <span>Rapor İndir (.json)</span>
+                </button>
+                <button id="diag-clear-btn" class="btn-danger" type="button">
+                    <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/trash-2.svg')"></span>
+                    <span>Logları Temizle</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="debug-content">
+            <div class="debug-grid">
+                <div class="settings-card">
+                    <div class="settings-header" style="margin-bottom: 6px;">
+                        <span class="settings-title">Sistem &amp; Ayarlar</span>
+                    </div>
+                    <div id="diag-system-kv"></div>
+                </div>
+
+                <div class="settings-card">
+                    <div class="settings-header" style="margin-bottom: 6px;">
+                        <span class="settings-title">Klasör &amp; İzin Sağlığı</span>
+                    </div>
+                    <div id="diag-folder-kv"></div>
+                    <div class="diag-card-foot">
+                        <button id="diag-folder-test-btn" class="btn-secondary" type="button" style="width: 100%;">
+                            <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/folder-open.svg')"></span>
+                            <span>Klasör Sağlık &amp; Gecikme Testi</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="settings-card">
+                    <div class="settings-header" style="margin-bottom: 6px;">
+                        <span class="settings-title">Depolama &amp; Geçmiş</span>
+                    </div>
+                    <div id="diag-storage-kv"></div>
+                </div>
+
+                <div class="settings-card">
+                    <div class="settings-header" style="margin-bottom: 6px;">
+                        <span class="settings-title">Toplu İndirme &amp; Metrikler</span>
+                    </div>
+                    <div id="diag-bulk-kv"></div>
+                    <div class="diag-card-foot">
+                        <button id="diag-reset-bulk-btn" class="btn-danger" type="button" style="width: 100%;" title="Takılı kalan toplu indirme ve kuyruk durumunu sıfırlar">
+                            <span>Takılı Toplu İndirmeyi Sıfırla</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="settings-card">
+                <div class="settings-header" style="margin-bottom: 8px;">
+                    <span class="settings-title">Profil Kayıt &amp; Checkpoint İnceleyici</span>
+                </div>
+                <div class="diag-search-box">
+                    <input type="text" id="diag-profile-input" class="diag-input" placeholder="@kullaniciadi girin..." autocomplete="off">
+                    <button id="diag-profile-clear-btn" class="diag-input-clear hidden" type="button" title="Yazılan metni temizle">&times;</button>
+                    <button id="diag-inspect-btn" class="btn-secondary diag-inspect-inline-btn" type="button">İncele</button>
+                </div>
+                <div id="diag-inspect-panel" class="diag-inspect-panel hidden">
+                    <div class="diag-inspect-bar">
+                        <span id="diag-inspect-title">İnceleme Sonucu</span>
+                        <button id="diag-inspect-close-btn" class="link-btn" type="button" title="İnceleme sonucunu kapat">Kapat</button>
+                    </div>
+                    <pre id="diag-inspect-output" class="diag-pre"></pre>
+                </div>
+            </div>
+
+            <div class="settings-card">
+                <div class="settings-header" style="margin-bottom: 8px;">
+                    <span class="settings-title">Canlı Olay Günlüğü (<span id="diag-log-count">0</span>)</span>
+                    <span class="stats-badge">Hassas veriler otomatik maskelenir</span>
+                </div>
+                <div class="log-filters" id="diag-log-filters">
+                    <button type="button" class="log-chip active" data-filter="all">Tümü</button>
+                    <button type="button" class="log-chip" data-filter="error">Hata</button>
+                    <button type="button" class="log-chip" data-filter="warn">Uyarı</button>
+                    <button type="button" class="log-chip" data-filter="download">İndirme</button>
+                    <button type="button" class="log-chip" data-filter="bulk">Toplu</button>
+                    <button type="button" class="log-chip" data-filter="folder">Klasör</button>
+                    <button type="button" class="log-chip" data-filter="backup">Yedek</button>
+                    <input type="text" id="diag-log-search" class="diag-input" placeholder="Log ara..." style="max-width: 200px; padding: 4px 8px; font-size: 11px;">
+                </div>
+                <div id="diag-log-list" class="log-list"></div>
+            </div>
+
+            <div id="debug-status" class="status-toast" style="min-height: 18px;"></div>
+        </div>
+    </div>
+    <script type="module" src="debug.js"></script>
+</body>
+</html>

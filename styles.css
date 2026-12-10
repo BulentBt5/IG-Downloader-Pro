@@ -1,0 +1,538 @@
+/* styles.css */
+
+.ig-dl-btn {
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.2s;
+}
+
+.ig-dl-btn:hover {
+    opacity: 0.8;
+}
+
+/* Toplu İndirme (Download All) İkon Butonu */
+.ig-dl-download-all-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    background-color: transparent;
+    border: none !important;
+    padding: 0 !important;
+    border-radius: 50%;
+    cursor: pointer;
+    color: currentColor;
+    transition: color 0.15s ease, opacity 0.15s ease !important;
+    vertical-align: middle;
+}
+
+.ig-dl-download-all-icon:hover {
+    color: #0095f6 !important;
+    opacity: 1 !important;
+    transform: none !important;
+}
+
+#ig-clear-history-btn:hover {
+    color: #ff4d4d !important;
+    transform: none !important;
+}
+
+.ig-dl-download-all-icon.sticky-mode {
+    position: fixed;
+    top: 24px; /* Ekranın sağ üst köşesine sabitlemek için */
+    right: 24px; 
+    z-index: 2147483647;
+    width: 32px;
+    height: 32px;
+    background-color: #0095f6;
+    color: white;
+    border-radius: 50%;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.ig-dl-download-all-icon.sticky-mode svg {
+    width: 18px !important;
+    height: 18px !important;
+}
+
+.ig-dl-download-all-icon.sticky-mode:hover {
+    background-color: #ed4956;
+    color: white !important;
+}
+
+.ig-dl-download-all-icon .state-download,
+.ig-dl-download-all-icon .state-spinner,
+.ig-dl-download-all-icon .state-pause,
+.ig-dl-download-all-icon .state-success {
+    display: none;
+}
+
+/* Default state */
+.ig-dl-download-all-icon[data-state="idle"] .state-download {
+    display: block;
+}
+
+/* Success state */
+.ig-dl-download-all-icon[data-state="success"] .state-success {
+    display: block;
+}
+
+/* Active/Spinning state */
+.ig-dl-download-all-icon[data-state="active"] .state-spinner {
+    display: block;
+    animation: ig-dl-spin 1s linear infinite;
+}
+
+.ig-dl-download-all-icon[data-state="active"][data-paused="true"] .state-spinner {
+    animation-play-state: paused;
+    color: #f59e0b;
+}
+
+/* Hover while active -> Pause */
+.ig-dl-download-all-icon[data-state="active"]:hover .state-spinner {
+    display: none;
+}
+.ig-dl-download-all-icon[data-state="active"]:hover .state-pause {
+    display: block;
+}
+
+/* Feed sayfasındaki ikonlu buton */
+.ig-dl-feed-btn-container {
+    display: flex;
+    align-items: center;
+}
+
+.ig-dl-icon-btn {
+    background: transparent;
+    border: none;
+    color: currentColor; /* Instagram'ın Dark/Light moduna uyum sağlar */
+    padding: 8px;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.ig-dl-icon-btn:hover {
+    color: #0095f6; /* Instagram Mavi hover efekti */
+    opacity: 1;
+}
+
+.ig-dl-icon-btn:active {
+    transform: scale(0.9);
+    opacity: 0.3;
+}
+
+@keyframes ig-dl-spin { 
+    100% { transform: rotate(360deg); } 
+} 
+.ig-dl-native-spinner { 
+    animation: ig-dl-spin 0.8s steps(12, end) infinite; 
+    color: currentColor; 
+} 
+.ig-dl-success-svg { 
+    stroke: #4CAF50; 
+}
+
+/* Profil Izgara (Grid) Butonu */
+.ig-dl-grid-btn {
+    position: absolute;
+    bottom: 8px; /* Üst sağda Instagram'ın kendi carousel/video ikonları olabildiği için sağ alta alındı */
+    right: 8px;
+    background: rgba(0, 149, 246, 0.35); /* Daha şeffaf Mavi */
+    color: white;
+    border: none;
+    border-radius: 50%;
+    padding: 6px;
+    cursor: pointer;
+    z-index: 20;
+    opacity: 0;
+    transform: scale(0.9);
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 0;
+    box-sizing: border-box;
+}
+
+a[data-ig-downloader-grid-injected="true"]:hover .ig-dl-grid-btn,
+.ig-dl-grid-btn[data-dl-state="loading"],
+.ig-dl-grid-btn[data-dl-state="success"],
+.ig-dl-grid-btn[data-dl-state="error"] {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.ig-dl-grid-btn[data-dl-state="loading"] {
+    background: rgba(0, 149, 246, 0.85);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.ig-dl-grid-btn[data-dl-state="success"],
+.ig-dl-grid-btn[data-dl-state="error"] {
+    background: rgba(0, 0, 0, 0.68);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.ig-dl-grid-btn:hover {
+    background: #0095f6 !important; /* Üzerine gelince tam (solid) Mavi */
+}
+
+.ig-dl-grid-btn svg {
+    width: 20px;
+    height: 20px;
+}
+#ig-download-status-label {
+    position: fixed;
+    top: 25px;
+    right: 64px;
+    z-index: 2147483646;
+    background: rgba(0, 0, 0, 0.72);
+    backdrop-filter: blur(6px);
+    color: white;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 500;
+    transition: opacity 0.3s ease, right 0.2s ease;
+    pointer-events: none;
+    opacity: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overflow: hidden; /* Animasyon barının köşelerden taşmasını engeller */
+}
+
+#ig-download-status-label.has-controls {
+    right: 102px;
+}
+
+/* Sağ Üst Yüzen Duraklat / Devam Et & İptal Çubuğu */
+.ig-dl-floating-controls {
+    position: fixed;
+    top: 22px;
+    right: 20px;
+    z-index: 2147483647;
+    display: none;
+    align-items: center;
+    gap: 6px;
+}
+
+.ig-dl-floating-controls.visible {
+    display: flex;
+}
+
+.ig-dl-float-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: none;
+    color: #ffffff;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.ig-dl-float-btn:hover {
+    transform: scale(1.07);
+}
+
+.ig-dl-float-btn:active {
+    transform: scale(0.93);
+}
+
+.ig-dl-float-pause {
+    background-color: #0095f6;
+}
+
+.ig-dl-float-pause:hover {
+    background-color: #1877f2;
+}
+
+.ig-dl-float-pause .icon-play {
+    display: none;
+}
+
+.ig-dl-floating-controls[data-paused="true"] .ig-dl-float-pause {
+    background-color: #28a745;
+}
+
+.ig-dl-floating-controls[data-paused="true"] .ig-dl-float-pause:hover {
+    background-color: #218838;
+}
+
+.ig-dl-floating-controls[data-paused="true"] .ig-dl-float-pause .icon-pause {
+    display: none;
+}
+
+.ig-dl-floating-controls[data-paused="true"] .ig-dl-float-pause .icon-play {
+    display: block;
+}
+
+.ig-dl-float-cancel {
+    background-color: #ed4956;
+}
+
+.ig-dl-float-cancel:hover {
+    background-color: #d13d4b;
+}
+
+#ig-download-status-label.interactive {
+    pointer-events: auto;
+    padding: 6px 8px 6px 14px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+#ig-download-status-label.interactive.visible::after {
+    animation: ig-dl-toast-progress 6s linear forwards;
+}
+
+.ig-dl-toast-action-btn {
+    background: #0095f6;
+    color: #ffffff;
+    border: none;
+    border-radius: 14px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.ig-dl-toast-action-btn:hover {
+    background: #1877f2;
+}
+
+.ig-dl-toast-action-btn:active {
+    transform: scale(0.95);
+}
+
+#ig-download-status-label::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    width: 100%;
+    background-color: #0095f6; /* Instagram Mavi */
+    transform-origin: left;
+    transform: scaleX(0);
+}
+
+#ig-download-status-label.visible {
+    opacity: 1;
+}
+
+#ig-download-status-label.visible::after {
+    animation: ig-dl-toast-progress 2s linear forwards;
+}
+
+#ig-download-status-label.toast-success {
+    box-shadow: none;
+}
+
+#ig-download-status-label.toast-success::after {
+    top: 0;
+    bottom: 0;
+    left: -120%;
+    height: 100%;
+    width: 120%;
+    background: linear-gradient(
+        110deg,
+        transparent 25%,
+        rgba(34, 197, 94, 0.26) 46%,
+        rgba(134, 239, 172, 0.42) 52%,
+        transparent 75%
+    );
+    transform: none;
+    pointer-events: none;
+    animation: ig-dl-glass-sheen 0.95s ease-out forwards;
+}
+
+@keyframes ig-dl-glass-sheen {
+    0% {
+        left: -120%;
+        opacity: 1;
+    }
+    100% {
+        left: 120%;
+        opacity: 0;
+    }
+}
+
+#ig-download-status-label.toast-error::after {
+    background-color: #ed4956;
+    animation: ig-dl-toast-progress 2.6s linear forwards;
+}
+
+.ig-dl-toast-icon-wrap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.ig-dl-toast-icon {
+    width: 15px;
+    height: 15px;
+    display: block;
+}
+
+.ig-dl-check-draw path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: ig-dl-draw-check 0.42s cubic-bezier(0.65, 0, 0.45, 1) 0.04s forwards;
+}
+
+@keyframes ig-dl-draw-check {
+    0% {
+        stroke-dashoffset: 1;
+    }
+    100% {
+        stroke-dashoffset: 0;
+    }
+}
+
+/* Apple macOS/iOS tarzı sönümlü yatay titreşim (yalnızca durum metni) */
+.ig-dl-apple-shake {
+    display: inline-block;
+    animation: ig-dl-apple-shake 0.44s cubic-bezier(0.36, 0.07, 0.19, 0.97) 0.04s both;
+    will-change: transform;
+}
+
+@keyframes ig-dl-apple-shake {
+    0%, 100% { transform: translateX(0); }
+    16% { transform: translateX(-5px); }
+    32% { transform: translateX(5px); }
+    48% { transform: translateX(-3.5px); }
+    64% { transform: translateX(3.5px); }
+    80% { transform: translateX(-1.5px); }
+}
+
+#ig-download-status-label.loading::after {
+    width: 30%;
+    animation: ig-dl-toast-indeterminate 1s infinite ease-in-out;
+    transform: scaleX(1);
+    transform-origin: center;
+}
+
+#ig-download-status-label.paused::after {
+    width: 100%;
+    left: 0;
+    background-color: #f59e0b; /* Kehribar: Duraklatıldı */
+    transform: scaleX(1);
+    animation: ig-dl-paused-breathe 3s ease-in-out infinite;
+}
+
+@keyframes ig-dl-paused-breathe {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+}
+
+@keyframes ig-dl-toast-progress {
+    from {
+        transform: scaleX(1);
+    }
+    to {
+        transform: scaleX(0);
+    }
+}
+
+@keyframes ig-dl-toast-indeterminate {
+    0% { left: -30%; }
+    100% { left: 100%; }
+}
+
+/* Özel Modal Sistemi (Premium Arayüz) */
+.ig-dl-modal-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-color: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(5px);
+    z-index: 2147483647; /* En üstte görünmesi için */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.ig-dl-modal-overlay.ig-dl-modal-show {
+    opacity: 1;
+}
+
+.ig-dl-modal-box {
+    background: #262626; /* Instagram dark mode gri */
+    color: #f5f5f5;
+    width: 320px;
+    border-radius: 12px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    text-align: center;
+    transform: scale(0.9);
+    transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+.ig-dl-modal-overlay.ig-dl-modal-show .ig-dl-modal-box {
+    transform: scale(1);
+}
+
+.ig-dl-modal-content {
+    padding: 24px 20px;
+    font-size: 15px;
+    line-height: 1.4;
+    border-bottom: 1px solid #363636;
+}
+
+.ig-dl-modal-actions {
+    display: flex;
+    flex-direction: column;
+}
+
+.ig-dl-modal-btn {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid #363636;
+    color: #0095f6; /* Instagram Blue */
+    font-size: 14px;
+    font-weight: 700;
+    padding: 14px;
+    cursor: pointer;
+    transition: background-color 0.1s ease;
+}
+
+.ig-dl-modal-btn:last-child {
+    border-bottom: none;
+}
+
+.ig-dl-modal-btn:hover {
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+.ig-dl-modal-btn:active {
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+.ig-dl-modal-btn-cancel {
+    font-weight: 400;
+    color: #f5f5f5;
+}
+
+.ig-dl-modal-btn-danger {
+    color: #ed4956; /* Instagram Red */
+}
+
