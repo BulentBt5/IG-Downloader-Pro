@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>IG Downloader Pro — Ayarlar</title>
     <script src="theme-init.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="popup.css">
 </head>
 <body class="is-settings-page">
@@ -214,6 +213,31 @@
                         <span id="scan-folder-result-text"></span>
                         <button id="scan-backup-now-btn" class="scan-backup-link hidden" type="button">Şimdi Yedekle</button>
                     </div>
+                </div>
+            </div>
+
+            <div class="settings-card">
+                <div class="settings-group">
+                    <div class="settings-header">
+                        <span class="settings-title">Güncellemeler &amp; Destek</span>
+                        <span id="settings-update-badge" class="stats-badge">Güncel</span>
+                    </div>
+                    <div id="settings-update-desc" class="muted-note" style="margin-bottom: 10px;">
+                        IG Downloader Pro tamamen ücretsiz ve açık kaynaklıdır. Yeni sürümleri kontrol edebilir veya geliştirmeye destek olabilirsiniz.
+                    </div>
+                    <div class="backup-actions" style="margin-bottom: 8px;">
+                        <button id="settings-check-update-btn" class="btn-secondary" type="button">
+                            <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/refresh-cw.svg')"></span>
+                            <span>Güncellemeleri Kontrol Et</span>
+                        </button>
+                        <button id="settings-github-btn" class="btn-secondary" type="button">
+                            <span class="lucide-icon lucide-sm" style="--icon-url: url('icons/lucide/external-link.svg')"></span>
+                            <span>GitHub Deposu</span>
+                        </button>
+                    </div>
+                    <button id="settings-support-btn" class="btn-coffee" type="button" style="width: 100%;">
+                        &#9749; Buy Me a Coffee ile Destek Ol
+                    </button>
                 </div>
             </div>
 

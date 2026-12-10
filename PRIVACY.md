@@ -18,6 +18,7 @@ All data used by IG Downloader Pro stays exclusively on your own device inside y
 ## 3. Network Requests
 IG Downloader Pro only communicates directly from your browser session with:
 - **Instagram & Meta Media CDNs (`instagram.com`, `cdninstagram.com`, `fbcdn.net`):** Exclusively to fetch and download the media you explicitly request using your own active browser session.
+- **GitHub Releases (`api.github.com` — non-store manual installs only):** Manually installed builds from GitHub periodically check `api.github.com/repos/BulentBt5/IG-Downloader-Pro/releases/latest` solely to notify you of new versions. Chrome Web Store and Edge Add-ons installs automatically disable this check and rely exclusively on the browser's built-in store updater.
 
 No analytics, telemetry, ads, or external developer servers are contacted.
 

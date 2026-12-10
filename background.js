@@ -16,6 +16,13 @@ import {
   createDiagEntry,
   appendDiagEntry
 } from './shared/diagnostics.js';
+import {
+  UPDATE_CACHE_KEY,
+  WHATS_NEW_KEY,
+  SUPPORT_REMINDER_KEY,
+  recordWhatsNew,
+  checkForUpdates
+} from './shared/updater.js';
 
 const BACKUP_FILENAME = 'Instagram_Downloader/_ig_downloader_history.json';
 const BACKUP_ARCHIVE_DIR = 'Instagram_Downloader/_backups';
@@ -904,6 +911,10 @@ chrome.runtime.onInstalled.addListener((details) => {
       chrome.alarms.create(FOLDER_HEALTH_ALARM, { delayInMinutes: 0.5, periodInMinutes: 5 });
     }
   } catch (_) {}
+  if (details.reason === 'update' && details.previousVersion) {
+    recordWhatsNew(details.previousVersion).catch(() => {});
+  }
+  checkForUpdates({ force: false }).catch(() => {});
   if (details.reason === 'install' || details.reason === 'update') {
     chrome.tabs.query({ url: '*://*.instagram.com/*' }, (tabs) => {
       for (const tab of tabs) {
@@ -2406,7 +2417,10 @@ async function clearAllHistory() {
     'downloadMode',
     'directFolderName',
     'bulkSpeedProfile',
-    'devModeEnabled'
+    'devModeEnabled',
+    UPDATE_CACHE_KEY,
+    WHATS_NEW_KEY,
+    SUPPORT_REMINDER_KEY
   ]);
   const removedKeys = await withStorageLock('history', async () => {
     const allItems = await new Promise((resolve) => chrome.storage.local.get(null, resolve));

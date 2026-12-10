@@ -3,6 +3,16 @@ import {
     pickAndSaveFolder,
     requestSavedFolderPermission
 } from './shared/fs-storage.js';
+import {
+    GITHUB_REPO,
+    SUPPORT_URL,
+    UPDATE_CACHE_KEY,
+    WHATS_NEW_KEY,
+    SUPPORT_REMINDER_KEY,
+    isStoreManagedExtension,
+    getCachedUpdateInfo,
+    checkForUpdates
+} from './shared/updater.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     const versionPill = document.getElementById('settings-version-pill');
@@ -52,7 +62,10 @@ document.addEventListener('DOMContentLoaded', () => {
         'devModeEnabled',
         'ig_dl_last_backup_stats',
         'ig_dl_bulk_queue',
-        'ig_dl_profile_last_at'
+        'ig_dl_profile_last_at',
+        UPDATE_CACHE_KEY,
+        WHATS_NEW_KEY,
+        SUPPORT_REMINDER_KEY
     ]);
 
     let statusTimer = null;
@@ -653,6 +666,71 @@ document.addEventListener('DOMContentLoaded', () => {
                 showStatus('Dosya okunamadı!', true, 3500);
             };
             reader.readAsText(file, 'utf-8');
+        });
+    }
+
+    const settingsUpdateBadge = document.getElementById('settings-update-badge');
+    const settingsUpdateDesc = document.getElementById('settings-update-desc');
+    const settingsCheckUpdateBtn = document.getElementById('settings-check-update-btn');
+    const settingsGithubBtn = document.getElementById('settings-github-btn');
+    const settingsSupportBtn = document.getElementById('settings-support-btn');
+    let settingsLatestUpdate = null;
+
+    function renderSettingsUpdateState(info) {
+        settingsLatestUpdate = info;
+        if (!settingsUpdateBadge) return;
+        if (info && info.storeManaged) {
+            settingsUpdateBadge.textContent = 'Otomatik (Mağaza)';
+            if (settingsCheckUpdateBtn) settingsCheckUpdateBtn.classList.add('hidden');
+            return;
+        }
+        if (info && info.isNewer && info.latestVersion) {
+            settingsUpdateBadge.textContent = `Yeni: v${info.latestVersion}`;
+            if (settingsUpdateDesc) {
+                settingsUpdateDesc.textContent = `Yeni sürüm mevcut (v${info.latestVersion}). GitHub Releases sayfasından indirip güncelleyebilirsiniz.`;
+            }
+            return;
+        }
+        settingsUpdateBadge.textContent = `Güncel (v${chrome.runtime.getManifest().version})`;
+    }
+
+    if (isStoreManagedExtension()) {
+        renderSettingsUpdateState({ storeManaged: true });
+    } else {
+        getCachedUpdateInfo().then(renderSettingsUpdateState).catch(() => {});
+    }
+
+    if (settingsCheckUpdateBtn) {
+        settingsCheckUpdateBtn.addEventListener('click', async () => {
+            if (isStoreManagedExtension()) return;
+            settingsCheckUpdateBtn.disabled = true;
+            if (settingsUpdateBadge) settingsUpdateBadge.textContent = 'Kontrol ediliyor...';
+            const info = await checkForUpdates({ force: true });
+            settingsCheckUpdateBtn.disabled = false;
+            renderSettingsUpdateState(info);
+            if (info.error) {
+                showStatus(`Güncelleme kontrolü başarısız: ${info.error}`, true, 3000);
+            } else if (info.isNewer && info.latestVersion) {
+                showStatus(`Yeni sürüm bulundu: v${info.latestVersion}!`, false, 3500);
+                chrome.tabs.create({ url: info.downloadUrl || info.releaseUrl || `https://github.com/${GITHUB_REPO}/releases/latest` });
+            } else {
+                showStatus(`En güncel sürümü kullanıyorsunuz (v${info.currentVersion}).`, false, 2600);
+            }
+        });
+    }
+
+    if (settingsGithubBtn) {
+        settingsGithubBtn.addEventListener('click', () => {
+            const url = (settingsLatestUpdate && settingsLatestUpdate.isNewer && settingsLatestUpdate.releaseUrl)
+                ? settingsLatestUpdate.releaseUrl
+                : `https://github.com/${GITHUB_REPO}`;
+            chrome.tabs.create({ url });
+        });
+    }
+
+    if (settingsSupportBtn) {
+        settingsSupportBtn.addEventListener('click', () => {
+            chrome.tabs.create({ url: SUPPORT_URL });
         });
     }
 

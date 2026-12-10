@@ -1953,3 +1953,89 @@ html.dark .icon-info, body.dark .icon-info { color: #38bdf8; }
     background-color: var(--hover-bg);
     border-color: var(--hover-border);
 }
+
+/* Güncelleme, Sürüm Notları & Buy Me a Coffee Destek Bileşenleri */
+.alert-update {
+    background: rgba(2, 132, 199, 0.1);
+    border-color: rgba(2, 132, 199, 0.35);
+}
+
+.icon-update {
+    color: #0284c7;
+}
+
+.alert-whatsnew {
+    background: rgba(40, 167, 69, 0.1);
+    border-color: rgba(40, 167, 69, 0.35);
+}
+
+.icon-success {
+    color: var(--success-color);
+}
+
+.alert-support {
+    background: rgba(255, 221, 0, 0.14);
+    border-color: rgba(217, 159, 0, 0.42);
+}
+
+html.dark .alert-support,
+body.dark .alert-support {
+    background: rgba(255, 221, 0, 0.1);
+    border-color: rgba(255, 221, 0, 0.32);
+}
+
+.support-coffee-emoji {
+    font-size: 16px;
+    line-height: 1;
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
+.btn-coffee {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    background: #ffdd00;
+    color: #111111;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+    transition: transform 0.12s ease, filter 0.15s ease;
+}
+
+.btn-coffee:hover {
+    filter: brightness(0.95);
+}
+
+.btn-coffee:active {
+    transform: scale(0.98);
+}
+
+.about-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.about-secondary-row {
+    display: flex;
+    gap: 8px;
+}
+
+.about-secondary-row .btn-secondary {
+    flex: 1;
+    justify-content: center;
+    font-size: 11.5px;
+    padding: 7px 8px;
+}
+
+.about-update-status {
+    font-size: 11px;
+    color: var(--text-muted);
+    min-height: 15px;
+}

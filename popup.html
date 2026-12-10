@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>IG Downloader Pro</title>
     <script src="theme-init.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="popup.css">
 </head>
 <body>
@@ -50,6 +49,39 @@
         </div>
 
         <div class="content">
+            <div id="update-alert-banner" class="alert-card alert-update hidden">
+                <div class="alert-card-head">
+                    <span class="lucide-icon lucide-md icon-update" style="--icon-url: url('icons/lucide/refresh-cw.svg'); margin-top: 1px;"></span>
+                    <span id="update-alert-text" class="alert-card-text">Yeni sürüm mevcut!</span>
+                    <button id="update-dismiss-btn" class="alert-dismiss-btn" type="button" title="Bu sürümü gizle">&times;</button>
+                </div>
+                <div class="alert-card-actions single-center">
+                    <button id="update-download-btn" class="btn-alert-info" type="button">Güncellemeyi İndir</button>
+                </div>
+            </div>
+
+            <div id="whatsnew-banner" class="alert-card alert-whatsnew hidden">
+                <div class="alert-card-head">
+                    <span class="lucide-icon lucide-md icon-success" style="--icon-url: url('icons/lucide/check.svg'); margin-top: 1px;"></span>
+                    <span id="whatsnew-text" class="alert-card-text">Yeni sürüme güncellendi!</span>
+                    <button id="whatsnew-dismiss-btn" class="alert-dismiss-btn" type="button" title="Kapat">&times;</button>
+                </div>
+                <div class="alert-card-actions single-center">
+                    <button id="whatsnew-notes-btn" class="btn-alert-secondary" type="button">Sürüm Notlarını Gör</button>
+                </div>
+            </div>
+
+            <div id="support-milestone-banner" class="alert-card alert-support hidden">
+                <div class="alert-card-head">
+                    <span class="support-coffee-emoji" aria-hidden="true">&#9749;</span>
+                    <span id="support-milestone-text" class="alert-card-text">IG Downloader Pro tamamen ücretsizdir. Geliştirmeye destek olmak ister misiniz?</span>
+                    <button id="support-dismiss-btn" class="alert-dismiss-btn" type="button" title="Şimdi değil">&times;</button>
+                </div>
+                <div class="alert-card-actions single-center">
+                    <button id="support-cta-btn" class="btn-coffee" type="button">&#9749; Buy Me a Coffee</button>
+                </div>
+            </div>
+
             <div id="folder-alert-banner" class="alert-card alert-warn hidden">
                 <div class="alert-card-head">
                     <span class="lucide-icon lucide-md icon-warn" style="--icon-url: url('icons/lucide/alert-triangle.svg'); margin-top: 1px;"></span>
@@ -271,10 +303,18 @@
                 IG Downloader<sup style="font-size: 9px; color: var(--brand-color); margin-left: 2px; font-weight: 800; letter-spacing: 0.5px;">PRO</sup>
             </h3>
             <p style="font-size: 13px; font-weight: 500; margin-bottom: 12px;">Sürüm <span id="app-version">1.0.0</span></p>
-            <p style="font-size: 12px; line-height: 1.5; color: var(--text-muted); margin-bottom: 16px;">
-                Instagram'dan fotoğraf, video ve kaydırmalı (carousel) gönderileri indirmenizi sağlayan pratik bir Chrome uzantısı.
+            <p style="font-size: 12px; line-height: 1.5; color: var(--text-muted); margin-bottom: 14px;">
+                Instagram'dan fotoğraf, video ve kaydırmalı (carousel) gönderileri indirmenizi sağlayan ücretsiz ve açık kaynaklı Chrome uzantısı.
             </p>
-            <p style="font-size: 10px; color: var(--text-muted); opacity: 0.6;">© 2026</p>
+            <div class="about-actions">
+                <button id="about-support-btn" class="btn-coffee" type="button">&#9749; Buy Me a Coffee ile Destek Ol</button>
+                <div class="about-secondary-row">
+                    <button id="about-check-update-btn" class="btn-secondary" type="button">Güncelleme Kontrol Et</button>
+                    <button id="about-github-btn" class="btn-secondary" type="button">GitHub</button>
+                </div>
+                <div id="about-update-status" class="about-update-status"></div>
+            </div>
+            <p style="font-size: 10px; color: var(--text-muted); opacity: 0.6; margin-top: 12px;">© 2026</p>
         </div>
     </div>
 

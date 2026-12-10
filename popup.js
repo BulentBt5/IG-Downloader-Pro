@@ -2,6 +2,18 @@ import {
     openDirectFileInNewTab,
     buildCopyableFolderPath
 } from './shared/fs-storage.js';
+import {
+    GITHUB_REPO,
+    SUPPORT_URL,
+    isStoreManagedExtension,
+    getCachedUpdateInfo,
+    checkForUpdates,
+    dismissUpdateVersion,
+    getWhatsNewInfo,
+    dismissWhatsNew,
+    getSupportReminderInfo,
+    recordSupportAction
+} from './shared/updater.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     const statusMsg = document.getElementById('status-message');
@@ -919,6 +931,166 @@ document.addEventListener('DOMContentLoaded', () => {
             if (e.target === aboutModal) aboutModal.classList.add('hidden');
         });
     }
+
+    // Güncelleme, Sürüm Notları & Buy Me a Coffee Destek Banner'ları
+    const updateAlertBanner = document.getElementById('update-alert-banner');
+    const updateAlertText = document.getElementById('update-alert-text');
+    const updateDismissBtn = document.getElementById('update-dismiss-btn');
+    const updateDownloadBtn = document.getElementById('update-download-btn');
+
+    const whatsnewBanner = document.getElementById('whatsnew-banner');
+    const whatsnewText = document.getElementById('whatsnew-text');
+    const whatsnewDismissBtn = document.getElementById('whatsnew-dismiss-btn');
+    const whatsnewNotesBtn = document.getElementById('whatsnew-notes-btn');
+
+    const supportBanner = document.getElementById('support-milestone-banner');
+    const supportText = document.getElementById('support-milestone-text');
+    const supportDismissBtn = document.getElementById('support-dismiss-btn');
+    const supportCtaBtn = document.getElementById('support-cta-btn');
+
+    const aboutSupportBtn = document.getElementById('about-support-btn');
+    const aboutCheckUpdateBtn = document.getElementById('about-check-update-btn');
+    const aboutGithubBtn = document.getElementById('about-github-btn');
+    const aboutUpdateStatus = document.getElementById('about-update-status');
+
+    let latestUpdateInfo = null;
+    let activeSupportMilestone = 0;
+
+    function renderUpdateBanner(info) {
+        latestUpdateInfo = info;
+        if (!updateAlertBanner) return;
+        if (!info || info.storeManaged || !info.hasUpdate || !info.latestVersion) {
+            updateAlertBanner.classList.add('hidden');
+            return;
+        }
+        if (updateAlertText) {
+            updateAlertText.innerHTML = `Yeni sürüm hazır: <b>v${info.latestVersion}</b> (mevcut: v${info.currentVersion})`;
+        }
+        updateAlertBanner.classList.remove('hidden');
+    }
+
+    async function initUpdateAndSupportUI() {
+        // 1. Güncelleme kontrolü (Chrome Web Store dışı kurulumlarda)
+        try {
+            if (isStoreManagedExtension()) {
+                if (aboutCheckUpdateBtn) aboutCheckUpdateBtn.classList.add('hidden');
+                if (aboutUpdateStatus) {
+                    aboutUpdateStatus.textContent = 'Chrome Web Store ile otomatik güncellenir.';
+                }
+            } else {
+                const cached = await getCachedUpdateInfo();
+                renderUpdateBanner(cached);
+                checkForUpdates({ force: false }).then(renderUpdateBanner).catch(() => {});
+            }
+        } catch (_) {}
+
+        // 2. Güncelleme sonrası "Yeni sürüme güncellendi" bildirimi
+        try {
+            const wn = await getWhatsNewInfo();
+            if (wn && whatsnewBanner) {
+                if (whatsnewText) {
+                    whatsnewText.innerHTML = `IG Downloader Pro <b>v${wn.version}</b> sürümüne güncellendi!`;
+                }
+                whatsnewBanner.classList.remove('hidden');
+            }
+        } catch (_) {}
+
+        // 3. Nazik Buy Me a Coffee kilometre taşı hatırlatıcısı (100, 500, 1500, ...)
+        try {
+            chrome.runtime.sendMessage({ action: 'GET_HISTORY_STATS' }, async (res) => {
+                if (chrome.runtime.lastError || !res || !res.success) return;
+                const total = Number(res.itemsCount) || 0;
+                const reminder = await getSupportReminderInfo(total);
+                if (!reminder || !reminder.needed || !supportBanner) return;
+                activeSupportMilestone = reminder.milestone;
+                if (supportText) {
+                    supportText.innerHTML = `<b>${total.toLocaleString('tr-TR')}</b> medya indirdiniz! IG Downloader Pro tamamen ücretsizdir. Geliştirmeye bir kahve ile destek olmak ister misiniz?`;
+                }
+                supportBanner.classList.remove('hidden');
+            });
+        } catch (_) {}
+    }
+
+    if (updateDismissBtn) {
+        updateDismissBtn.addEventListener('click', async () => {
+            if (latestUpdateInfo && latestUpdateInfo.latestVersion) {
+                await dismissUpdateVersion(latestUpdateInfo.latestVersion);
+            }
+            if (updateAlertBanner) updateAlertBanner.classList.add('hidden');
+        });
+    }
+
+    if (updateDownloadBtn) {
+        updateDownloadBtn.addEventListener('click', () => {
+            const targetUrl = (latestUpdateInfo && (latestUpdateInfo.downloadUrl || latestUpdateInfo.releaseUrl))
+                || `https://github.com/${GITHUB_REPO}/releases/latest`;
+            chrome.tabs.create({ url: targetUrl });
+        });
+    }
+
+    if (whatsnewDismissBtn) {
+        whatsnewDismissBtn.addEventListener('click', async () => {
+            await dismissWhatsNew();
+            if (whatsnewBanner) whatsnewBanner.classList.add('hidden');
+        });
+    }
+
+    if (whatsnewNotesBtn) {
+        whatsnewNotesBtn.addEventListener('click', async () => {
+            await dismissWhatsNew();
+            if (whatsnewBanner) whatsnewBanner.classList.add('hidden');
+            chrome.tabs.create({ url: `https://github.com/${GITHUB_REPO}/releases/latest` });
+        });
+    }
+
+    if (supportDismissBtn) {
+        supportDismissBtn.addEventListener('click', async () => {
+            await recordSupportAction('dismiss', activeSupportMilestone);
+            if (supportBanner) supportBanner.classList.add('hidden');
+        });
+    }
+
+    if (supportCtaBtn) {
+        supportCtaBtn.addEventListener('click', async () => {
+            await recordSupportAction('click', activeSupportMilestone);
+            if (supportBanner) supportBanner.classList.add('hidden');
+            chrome.tabs.create({ url: SUPPORT_URL });
+        });
+    }
+
+    if (aboutSupportBtn) {
+        aboutSupportBtn.addEventListener('click', () => {
+            chrome.tabs.create({ url: SUPPORT_URL });
+        });
+    }
+
+    if (aboutGithubBtn) {
+        aboutGithubBtn.addEventListener('click', () => {
+            chrome.tabs.create({ url: `https://github.com/${GITHUB_REPO}` });
+        });
+    }
+
+    if (aboutCheckUpdateBtn) {
+        aboutCheckUpdateBtn.addEventListener('click', async () => {
+            if (isStoreManagedExtension()) return;
+            aboutCheckUpdateBtn.disabled = true;
+            if (aboutUpdateStatus) aboutUpdateStatus.textContent = 'Kontrol ediliyor...';
+            const info = await checkForUpdates({ force: true });
+            aboutCheckUpdateBtn.disabled = false;
+            renderUpdateBanner(info);
+            if (aboutUpdateStatus) {
+                if (info.error) {
+                    aboutUpdateStatus.textContent = `Kontrol başarısız: ${info.error}`;
+                } else if (info.isNewer) {
+                    aboutUpdateStatus.textContent = `Yeni sürüm bulundu: v${info.latestVersion}!`;
+                } else {
+                    aboutUpdateStatus.textContent = `En güncel sürümü kullanıyorsunuz (v${info.currentVersion}).`;
+                }
+            }
+        });
+    }
+
+    initUpdateAndSupportUI();
 
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
