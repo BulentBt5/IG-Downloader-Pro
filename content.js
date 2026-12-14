@@ -92,14 +92,69 @@ const EXCLUDED_SHORTCODE_SEGMENTS = new Set([
 function extractShortcodeFromUrl(urlOrPath) {
     if (!urlOrPath || typeof urlOrPath !== 'string') return null;
     // /reels/audio/12345 gibi ses/efekt linklerini gönderi kısa kodu sanma!
-    if (/\/(?:reels?|p|tv)\/(?:audio|effects|camera|create|videos)(?:\/|$|\?)/i.test(urlOrPath)) {
+    if (/\/(?:reels?|p|tv)\/(?:audio|effects|camera|create)(?:\/|$|\?|#)/i.test(urlOrPath)) {
         return null;
     }
-    const match = urlOrPath.match(/(?:^|\/)(?:p|reel|reels|tv)\/([A-Za-z0-9_-]{7,16})(?:\/|$|\?)/);
+    // Standart (11 karakter) ve genişletilmiş/özel (38-39+ karakter) Instagram shortcode'larını destekle
+    const match = urlOrPath.match(/(?:^|\/)(?:p|reel|reels(?:\/videos)?|tv)\/([A-Za-z0-9_-]{5,64})(?:\/|$|\?|#)/i);
     if (!match) return null;
     const candidate = match[1];
     if (EXCLUDED_SHORTCODE_SEGMENTS.has(candidate.toLowerCase())) return null;
     return candidate;
+}
+
+function extractCdnAssetKey(url) {
+    if (!url || typeof url !== 'string') return null;
+    try {
+        const pathname = new URL(url, window.location.origin).pathname;
+        const file = pathname.split('/').filter(Boolean).pop();
+        return file && file.length >= 12 ? file : null;
+    } catch (_) {
+        return null;
+    }
+}
+
+function resolveGridCardShortcode(linkNode) {
+    const candidates = [
+        linkNode.getAttribute('href'),
+        linkNode.href,
+        linkNode.pathname
+    ];
+    for (const raw of candidates) {
+        const code = extractShortcodeFromUrl(raw);
+        if (code) return { shortcode: code, cachedItems: null };
+    }
+
+    // Kart içindeki veya üstündeki alternatif <a> linklerine bak
+    const altLinks = linkNode.querySelectorAll('a[href]');
+    for (const alt of altLinks) {
+        const code = extractShortcodeFromUrl(alt.getAttribute('href') || alt.href);
+        if (code) return { shortcode: code, cachedItems: null };
+    }
+
+    // Son çare: karttaki önizleme <img>/<video> dosya adını önbellekteki (mediaCache) medyalarla eşleştir
+    const mediaEls = linkNode.querySelectorAll('img[src], video[poster], video[src]');
+    const assetKeys = new Set();
+    for (const el of mediaEls) {
+        const k1 = extractCdnAssetKey(el.getAttribute('src') || el.src);
+        const k2 = extractCdnAssetKey(el.getAttribute('poster') || el.poster);
+        if (k1) assetKeys.add(k1);
+        if (k2) assetKeys.add(k2);
+    }
+
+    if (assetKeys.size > 0) {
+        for (const [groupId, items] of mediaCache.entries()) {
+            for (const it of items) {
+                const urlKey = extractCdnAssetKey(it.url);
+                const coverKey = extractCdnAssetKey(it.coverUrl);
+                if ((urlKey && assetKeys.has(urlKey)) || (coverKey && assetKeys.has(coverKey))) {
+                    return { shortcode: it.shortcode || groupId, cachedItems: items };
+                }
+            }
+        }
+    }
+
+    return { shortcode: null, cachedItems: null };
 }
 
 function shortcodeToMediaId(shortcode) {
@@ -1474,7 +1529,7 @@ function findMediaByShortcodeInJson(obj, targetShortcode, visited = new WeakSet(
 }
 
 async function fetchViaPageHtml(shortcode, postType = 'p') {
-    const pathPrefix = postType === 'reel' ? 'reel' : 'p';
+    const pathPrefix = postType === 'reel' ? 'reel' : (postType === 'tv' ? 'tv' : 'p');
     try {
         await waitApiThrottle();
         const res = await fetch(`https://www.instagram.com/${pathPrefix}/${shortcode}/`, {
@@ -1835,13 +1890,16 @@ function processDOMMutations() {
     }
 
     // C. Profil Izgara (Grid) ve Koleksiyon Gönderileri Kontrolü
-    const gridLinks = document.querySelectorAll('a[href*="/p/"], a[href*="/reel/"], a[href*="/reels/"]');
+    const gridLinks = document.querySelectorAll('a[href*="/p/"], a[href*="/reel/"], a[href*="/reels/"], a[href*="/tv/"]');
     const isGridPage = isProfilePage || isProfileReelsPage || isInsideCollectionPage || isAllPostsSavedPage;
 
     gridLinks.forEach((link) => {
-        if ((isGridPage || !link.closest('article')) && (link.querySelector('img') || link.href.includes('/reel/'))) {
+        if ((isGridPage || !link.closest('article')) && (link.querySelector('img') || link.href.includes('/reel/') || link.href.includes('/tv/'))) {
             // Linkin kendisi küçük bir ikon/metin bağlantısı değil, gerçek gönderi kartı olmalı
             if (link.closest('nav') || link.closest('header')) return;
+            const linkHref = link.getAttribute('href') || link.href || '';
+            if (/\/(?:reels?|p|tv)\/(?:audio|effects|camera|create)(?:\/|$|\?|#)/i.test(linkHref)) return;
+            if (/\/reels\/?(?:\?|#|$)/i.test(linkHref)) return;
             if (!link.querySelector('.ig-dl-grid-btn')) {
                 link.dataset.igDownloaderGridInjected = 'true';
                 injectGridButton(link);
@@ -2607,10 +2665,12 @@ function injectGridButton(linkNode) {
 
         if (!checkExtensionAlive()) return;
 
-        const href = linkNode.getAttribute('href') || linkNode.href;
-        const shortcode = extractShortcodeFromUrl(href);
+        const href = linkNode.getAttribute('href') || linkNode.href || '';
+        const resolved = resolveGridCardShortcode(linkNode);
+        const shortcode = resolved.shortcode;
 
         if (!shortcode) {
+            console.warn('[IG Downloader] Gönderi kodu bulunamadı. href:', href);
             if (!autoDownloadState.active) {
                 showCustomAlert(ct('Post code not found.', 'Gönderi kodu bulunamadı.'));
             }
@@ -2618,6 +2678,7 @@ function injectGridButton(linkNode) {
         }
 
         const isReelLink = href.includes('/reel/') || href.includes('/reels/');
+        const isTvLink = href.includes('/tv/');
 
         btn.dataset.dlState = 'loading';
         btn.innerHTML = ICONS.spinner;
@@ -2638,14 +2699,15 @@ function injectGridButton(linkNode) {
         const startedAutoRunId = autoDownloadState.runId;
         const clickGen = bulkCancelGeneration;
 
-        let items = getCachedItemsForShortcode(shortcode);
+        let items = resolved.cachedItems || getCachedItemsForShortcode(shortcode);
         const needsRefresh =
             !items ||
             items.length === 0 ||
             items.some((i) => i.needsVideoFetch || !i.url || isCdnUrlExpired(i.url));
 
         if (needsRefresh) {
-            const freshItems = await fetchPostMedia(shortcode, isReelLink ? 'reel' : 'p');
+            const postType = isReelLink ? 'reel' : (isTvLink ? 'tv' : 'p');
+            const freshItems = await fetchPostMedia(shortcode, postType);
             if (startedDuringAuto && (clickGen !== bulkCancelGeneration || !autoDownloadState.active || autoDownloadState.runId !== startedAutoRunId)) {
                 btn.dataset.dlState = 'idle';
                 btn.innerHTML = ICONS.download;
@@ -3467,7 +3529,7 @@ async function processNextGridItem(myRunId = autoDownloadState.runId) {
     if (!autoDownloadState.active || autoDownloadState.runId !== myRunId) return;
     if (!(await waitWhileDomPaused(myRunId))) return;
 
-    const links = Array.from(document.querySelectorAll('a[href*="/p/"], a[href*="/reel/"], a[href*="/reels/"]'));
+    const links = Array.from(document.querySelectorAll('a[href*="/p/"], a[href*="/reel/"], a[href*="/reels/"], a[href*="/tv/"]'));
     let nextLink = null;
     let shortcode = null;
 
