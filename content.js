@@ -1777,17 +1777,9 @@ function processDOMMutations() {
         }
     }
 
-    const ACTION_LABELS = new Set([
-        'paylaş', 'share post', 'gönder', 'share', 'direct',
-        'yorum yap', 'comment', 'yorum'
-    ]);
-    if (isStoriesPage) {
-        // Hikayelerde paylaşım kapalıysa yalnızca Beğen butonu bulunabilir
-        ACTION_LABELS.add('beğen');
-        ACTION_LABELS.add('like');
-        ACTION_LABELS.add('beğenmekten vazgeç');
-        ACTION_LABELS.add('unlike');
-    }
+    const SHARE_LABELS = new Set(['paylaş', 'share post', 'gönder', 'share', 'direct']);
+    const COMMENT_LABELS = new Set(['yorum yap', 'comment', 'yorum']);
+    const STORY_LIKE_LABELS = new Set(['beğen', 'like', 'beğenmekten vazgeç', 'unlike']);
 
     const allSvgs = document.querySelectorAll('svg[aria-label]');
     const isReelsViewerPage = pathParts[0] === 'reels';
@@ -1795,9 +1787,22 @@ function processDOMMutations() {
         Array.from(document.querySelectorAll('.ig-dl-feed-btn-container')).some((el) => !el.closest('header') && el.offsetParent !== null)
     );
 
+    // Öncelik sırası: Paylaş (en sağdaki aksiyon) -> Yorum (yedek) -> Hikayede Beğen (yedek)
+    const actionCandidates = [];
     allSvgs.forEach((icon) => {
         const label = (icon.getAttribute('aria-label') || '').trim().toLowerCase();
-        if (!ACTION_LABELS.has(label)) return;
+        if (SHARE_LABELS.has(label)) {
+            actionCandidates.push({ icon, priority: 0 });
+        } else if (COMMENT_LABELS.has(label)) {
+            actionCandidates.push({ icon, priority: 1 });
+        } else if (isStoriesPage && STORY_LIKE_LABELS.has(label)) {
+            actionCandidates.push({ icon, priority: 2 });
+        }
+    });
+    actionCandidates.sort((a, b) => a.priority - b.priority);
+
+    actionCandidates.forEach(({ icon }) => {
+        if (isStoriesPage && injectedStoryBtn) return;
 
         // Sol navigasyon menüsünü (Direct vb.) veya profil üst başlığını (<header>) her zaman atla
         if (icon.closest('nav') || icon.closest('header')) return;
@@ -1815,17 +1820,46 @@ function processDOMMutations() {
 
         let child = actionBtn;
         let parent = child.parentElement;
+        let matchedParent = null;
+        let matchedChild = null;
+        let fallbackParent = null;
+        let fallbackChild = null;
 
-        while (parent && parent.tagName !== 'BODY') {
+        while (
+            parent &&
+            parent.tagName !== 'BODY' &&
+            parent.tagName !== 'MAIN' &&
+            parent.tagName !== 'ARTICLE' &&
+            parent.getAttribute('role') !== 'dialog'
+        ) {
             const style = window.getComputedStyle(parent);
             if (style.display === 'flex') {
                 const isRow = style.flexDirection === 'row' || style.flexDirection === '';
                 const isColOnReels = isReelsViewerPage && style.flexDirection === 'column' && parent.children.length >= 3;
-                if (isRow || isColOnReels) break;
+                if (isColOnReels) {
+                    matchedParent = parent;
+                    matchedChild = child;
+                    break;
+                }
+                if (isRow) {
+                    if (!fallbackParent) {
+                        fallbackParent = parent;
+                        fallbackChild = child;
+                    }
+                    // Sayaçlı tek buton sarmalayıcılarını (örn. Yorum + 481) atla, gerçek aksiyon çubuğuna çık
+                    if (parent.querySelectorAll('svg[aria-label]').length >= 2) {
+                        matchedParent = parent;
+                        matchedChild = child;
+                        break;
+                    }
+                }
             }
             child = parent;
             parent = parent.parentElement;
         }
+
+        parent = matchedParent || fallbackParent;
+        child = matchedParent ? matchedChild : fallbackChild;
 
         if (
             parent &&
@@ -1843,6 +1877,11 @@ function processDOMMutations() {
                     if (postContainer.querySelector('img, video')) break;
                     postContainer = postContainer.parentElement;
                 }
+            }
+
+            const canScopeToPost = postContainer && postContainer.tagName !== 'MAIN' && postContainer.tagName !== 'BODY';
+            if (canScopeToPost && postContainer.querySelector('.ig-dl-feed-btn-container')) {
+                return;
             }
 
             if (postContainer) {
@@ -2540,7 +2579,12 @@ function injectFeedButton(flexContainer, shareNodeChild, postContainer) {
     });
 
     btnContainer.appendChild(btn);
-    flexContainer.appendChild(btnContainer);
+    const isColumn = window.getComputedStyle(flexContainer).flexDirection === 'column';
+    if (!isColumn && shareNodeChild && shareNodeChild.parentElement === flexContainer) {
+        flexContainer.insertBefore(btnContainer, shareNodeChild.nextSibling);
+    } else {
+        flexContainer.appendChild(btnContainer);
+    }
 }
 
 // =========================================================================

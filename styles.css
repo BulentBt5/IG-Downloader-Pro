@@ -193,15 +193,18 @@ a[data-ig-downloader-grid-injected="true"]:hover .ig-dl-grid-btn,
 }
 #ig-download-status-label {
     position: fixed;
-    top: 25px;
+    top: 24px;
     right: 64px;
     z-index: 2147483646;
     background: rgba(0, 0, 0, 0.72);
     backdrop-filter: blur(6px);
     color: white;
-    padding: 6px 12px;
+    height: 30px;
+    box-sizing: border-box;
+    padding: 0 12px;
     border-radius: 20px;
     font-size: 13px;
+    line-height: 1;
     font-weight: 500;
     transition: opacity 0.3s ease, right 0.2s ease;
     pointer-events: none;
@@ -214,14 +217,15 @@ a[data-ig-downloader-grid-injected="true"]:hover .ig-dl-grid-btn,
 }
 
 #ig-download-status-label.has-controls {
-    right: 102px;
+    right: 94px;
 }
 
 /* Sağ Üst Yüzen Duraklat / Devam Et & İptal Çubuğu */
 .ig-dl-floating-controls {
     position: fixed;
-    top: 22px;
+    top: 24px;
     right: 20px;
+    height: 30px;
     z-index: 2147483647;
     display: none;
     align-items: center;
@@ -233,8 +237,10 @@ a[data-ig-downloader-grid-injected="true"]:hover .ig-dl-grid-btn,
 }
 
 .ig-dl-float-btn {
-    width: 34px;
-    height: 34px;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    box-sizing: border-box;
     border-radius: 50%;
     border: none;
     color: #ffffff;
@@ -244,6 +250,11 @@ a[data-ig-downloader-grid-injected="true"]:hover .ig-dl-grid-btn,
     justify-content: center;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
     transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.ig-dl-float-btn svg {
+    width: 14px;
+    height: 14px;
 }
 
 .ig-dl-float-btn:hover {
@@ -292,7 +303,7 @@ a[data-ig-downloader-grid-injected="true"]:hover .ig-dl-grid-btn,
 
 #ig-download-status-label.interactive {
     pointer-events: auto;
-    padding: 6px 8px 6px 14px;
+    padding: 0 6px 0 14px;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
 

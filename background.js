@@ -972,28 +972,278 @@ chrome.runtime.onInstalled.addListener((details) => {
   }
   checkForUpdates({ force: false }).catch(() => {});
   if (details.reason === 'install' || details.reason === 'update') {
+    const extVersion = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || '';
     chrome.tabs.query({ url: '*://*.instagram.com/*' }, (tabs) => {
       for (const tab of tabs) {
         chrome.scripting.executeScript({
           target: { tabId: tab.id },
-          args: [bgUiLang],
-          func: (lang) => {
+          args: [bgUiLang, extVersion],
+          func: (lang, version) => {
             if (document.getElementById('ig-dl-update-banner')) return;
             const isTr = lang === 'tr';
+
+            const styleId = 'ig-dl-update-banner-style';
+            let styleEl = document.getElementById(styleId);
+            if (!styleEl) {
+              styleEl = document.createElement('style');
+              styleEl.id = styleId;
+              styleEl.textContent = `
+                @keyframes igDlBannerIn {
+                  from { opacity: 0; transform: translate(-50%, -16px) scale(0.96); }
+                  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+                }
+                @keyframes igDlBannerOut {
+                  from { opacity: 1; transform: translate(-50%, 0) scale(1); }
+                  to { opacity: 0; transform: translate(-50%, -12px) scale(0.97); }
+                }
+                @keyframes igDlBannerTimer {
+                  from { transform: scaleX(1); }
+                  to { transform: scaleX(0); }
+                }
+                @keyframes igDlBtnSpin {
+                  to { transform: rotate(360deg); }
+                }
+                #ig-dl-update-banner {
+                  position: fixed;
+                  top: 20px;
+                  left: 50%;
+                  transform: translateX(-50%);
+                  z-index: 2147483647;
+                  display: flex;
+                  align-items: center;
+                  gap: 12px;
+                  min-width: 340px;
+                  max-width: min(460px, calc(100vw - 32px));
+                  padding: 12px 12px 12px 14px;
+                  border-radius: 16px;
+                  background: rgba(24, 24, 28, 0.88);
+                  backdrop-filter: blur(18px) saturate(180%);
+                  -webkit-backdrop-filter: blur(18px) saturate(180%);
+                  border: 1px solid rgba(255, 255, 255, 0.13);
+                  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.28);
+                  color: #ffffff;
+                  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+                  overflow: hidden;
+                  box-sizing: border-box;
+                  animation: igDlBannerIn 0.34s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+                }
+                #ig-dl-update-banner.ig-dl-closing {
+                  animation: igDlBannerOut 0.22s ease-in forwards;
+                  pointer-events: none;
+                }
+                #ig-dl-update-banner * {
+                  box-sizing: border-box;
+                }
+                .ig-dl-ub-icon {
+                  width: 36px;
+                  height: 36px;
+                  border-radius: 10px;
+                  flex-shrink: 0;
+                  display: flex;
+                  align-items: center;
+                  justify-content: center;
+                  background: linear-gradient(135deg, #0095f6 0%, #6366f1 55%, #ec4899 100%);
+                  color: #ffffff;
+                  box-shadow: 0 4px 12px rgba(0, 149, 246, 0.32);
+                }
+                .ig-dl-ub-body {
+                  flex: 1;
+                  min-width: 0;
+                  display: flex;
+                  flex-direction: column;
+                  gap: 2px;
+                }
+                .ig-dl-ub-title-row {
+                  display: flex;
+                  align-items: baseline;
+                  gap: 5px;
+                  flex-wrap: wrap;
+                }
+                .ig-dl-ub-title {
+                  font-size: 13.5px;
+                  font-weight: 600;
+                  line-height: 1.25;
+                  letter-spacing: -0.01em;
+                  color: #ffffff;
+                }
+                .ig-dl-ub-ver {
+                  font-size: 12.5px;
+                  font-weight: 500;
+                  line-height: 1.25;
+                  color: rgba(255, 255, 255, 0.55);
+                }
+                .ig-dl-ub-sub {
+                  font-size: 12px;
+                  line-height: 1.3;
+                  color: rgba(255, 255, 255, 0.66);
+                }
+                .ig-dl-ub-actions {
+                  display: flex;
+                  align-items: center;
+                  gap: 6px;
+                  flex-shrink: 0;
+                }
+                #ig-dl-reload-btn {
+                  display: inline-flex;
+                  align-items: center;
+                  gap: 6px;
+                  padding: 7px 13px;
+                  border-radius: 10px;
+                  border: none;
+                  background: #0095f6;
+                  color: #ffffff;
+                  font-family: inherit;
+                  font-size: 12.5px;
+                  font-weight: 600;
+                  line-height: 1;
+                  cursor: pointer;
+                  transition: background-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+                  box-shadow: 0 2px 10px rgba(0, 149, 246, 0.35);
+                }
+                #ig-dl-reload-btn:hover {
+                  background: #1877f2;
+                  box-shadow: 0 4px 14px rgba(0, 149, 246, 0.45);
+                }
+                #ig-dl-reload-btn:active {
+                  transform: scale(0.95);
+                }
+                #ig-dl-reload-btn.is-reloading svg {
+                  animation: igDlBtnSpin 0.65s linear infinite;
+                }
+                #ig-dl-update-close {
+                  width: 22px;
+                  height: 22px;
+                  border-radius: 6px;
+                  border: none;
+                  background: transparent;
+                  color: rgba(255, 255, 255, 0.55);
+                  display: inline-flex;
+                  align-items: center;
+                  justify-content: center;
+                  cursor: pointer;
+                  padding: 0;
+                  transition: color 0.15s ease, transform 0.12s ease;
+                }
+                #ig-dl-update-close:hover {
+                  background: transparent;
+                  color: #ed4956;
+                }
+                #ig-dl-update-close:active {
+                  transform: scale(0.9);
+                }
+                .ig-dl-ub-progress {
+                  position: absolute;
+                  left: 0;
+                  right: 0;
+                  bottom: 0;
+                  height: 2px;
+                  background: linear-gradient(90deg, #0095f6, #6366f1, #ec4899);
+                  transform-origin: left;
+                  animation: igDlBannerTimer 15s linear forwards;
+                }
+                #ig-dl-update-banner:hover .ig-dl-ub-progress {
+                  animation-play-state: paused;
+                }
+              `;
+              document.head.appendChild(styleEl);
+            }
+
             const div = document.createElement('div');
             div.id = 'ig-dl-update-banner';
-            div.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#ed4956;color:white;padding:12px 24px;border-radius:8px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,0.3);text-align:center;';
-            div.innerHTML = isTr
-              ? 'IG Downloader Pro güncellendi!<br><a href="#" id="ig-dl-reload-btn" style="color:white;text-decoration:underline;font-weight:bold;">Tıklayıp sayfayı yenileyin</a>'
-              : 'IG Downloader Pro updated!<br><a href="#" id="ig-dl-reload-btn" style="color:white;text-decoration:underline;font-weight:bold;">Click to refresh the page</a>';
+            div.setAttribute('role', 'status');
+            div.setAttribute('aria-live', 'polite');
+
+            const safeVer = version ? `<span class="ig-dl-ub-ver">(v${String(version).replace(/[^0-9a-zA-Z._-]/g, '')})</span>` : '';
+            const titleText = isTr ? 'IG Downloader Pro güncellendi' : 'IG Downloader Pro updated';
+            const subText = isTr ? 'Devam etmek için sayfayı yenileyin' : 'Refresh the page to continue';
+            const btnText = isTr ? 'Yenile' : 'Refresh';
+            const closeLabel = isTr ? 'Kapat' : 'Dismiss';
+
+            div.innerHTML = `
+              <div class="ig-dl-ub-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+              </div>
+              <div class="ig-dl-ub-body">
+                <div class="ig-dl-ub-title-row">
+                  <span class="ig-dl-ub-title">${titleText}</span>
+                  ${safeVer}
+                </div>
+                <div class="ig-dl-ub-sub">${subText}</div>
+              </div>
+              <div class="ig-dl-ub-actions">
+                <button type="button" id="ig-dl-reload-btn">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                    <polyline points="21 3 21 9 15 9"></polyline>
+                  </svg>
+                  <span>${btnText}</span>
+                </button>
+                <button type="button" id="ig-dl-update-close" title="${closeLabel}" aria-label="${closeLabel}">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                  </svg>
+                </button>
+              </div>
+              <div class="ig-dl-ub-progress"></div>
+            `;
             document.body.appendChild(div);
 
-            document.getElementById('ig-dl-reload-btn').addEventListener('click', (e) => {
-              e.preventDefault();
-              window.location.reload();
+            let remainingMs = 15000;
+            let timerStartedAt = Date.now();
+            let dismissTimer = null;
+
+            const dismissBanner = () => {
+              if (!div || div.classList.contains('ig-dl-closing')) return;
+              if (dismissTimer) clearTimeout(dismissTimer);
+              div.classList.add('ig-dl-closing');
+              setTimeout(() => {
+                if (div.parentElement) div.remove();
+                if (styleEl && styleEl.parentElement) styleEl.remove();
+              }, 220);
+            };
+
+            const startTimer = () => {
+              timerStartedAt = Date.now();
+              dismissTimer = setTimeout(dismissBanner, remainingMs);
+            };
+
+            div.addEventListener('mouseenter', () => {
+              if (dismissTimer) {
+                clearTimeout(dismissTimer);
+                dismissTimer = null;
+                remainingMs = Math.max(500, remainingMs - (Date.now() - timerStartedAt));
+              }
             });
 
-            setTimeout(() => { if (div && div.parentElement) div.remove(); }, 15000);
+            div.addEventListener('mouseleave', () => {
+              if (!div.classList.contains('ig-dl-closing')) {
+                startTimer();
+              }
+            });
+
+            const reloadBtn = div.querySelector('#ig-dl-reload-btn');
+            if (reloadBtn) {
+              reloadBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                reloadBtn.classList.add('is-reloading');
+                window.location.reload();
+              });
+            }
+
+            const closeBtn = div.querySelector('#ig-dl-update-close');
+            if (closeBtn) {
+              closeBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                dismissBanner();
+              });
+            }
+
+            startTimer();
           }
         }).catch(() => {});
       }
